@@ -382,9 +382,9 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
                   Generate Deep Dive Report
                 </button>
                 {deepDive?.status === 'failed' && (
-                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
-                    <AlertTriangle className="h-3 w-3" />
-                    Generation failed: {deepDive.lastError || 'Unknown error'}
+                  <p className="text-xs text-red-500 flex items-start gap-1 mt-1 break-words whitespace-pre-wrap max-w-sm text-right">
+                    <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
+                    <span>Generation failed: {deepDive.lastError || 'Unknown error'}</span>
                   </p>
                 )}
               </div>
