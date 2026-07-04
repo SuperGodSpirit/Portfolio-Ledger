@@ -123,8 +123,8 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
   }
 
   if (error || !outlook || outlook.status !== 'completed') {
-    if (!isRetail) {
-      return null; // Don't show anything for non-retail IPOs
+    if (!isRetail && !canRefresh) {
+      return null; // Don't show anything for non-retail IPOs to regular users
     }
     
     return (
