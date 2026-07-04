@@ -73,26 +73,48 @@ const DashboardShell = ({ basePath, readOnly = false, portfolioIdFilter }: Dashb
     // For synthesized activity feed
     const allEvents: { id: string, type: 'created' | 'settled' | 'pending' | 'archived', title: string, dateStr: string, timestamp: number, value?: number }[] = [];
 
+    const getSafeTime = (val: any, fallback = 0) => {
+      if (!val) return fallback;
+      if (typeof val.toDate === 'function') return val.toDate().getTime();
+      if (val instanceof Date) return val.getTime();
+      if (typeof val === 'string' || typeof val === 'number') {
+        const time = new Date(val).getTime();
+        return isNaN(time) ? fallback : time;
+      }
+      return fallback;
+    };
+    
+    const getSafeDateStr = (val: any) => {
+      if (!val) return '';
+      if (typeof val.toDate === 'function') return val.toDate().toLocaleDateString();
+      if (val instanceof Date) return val.toLocaleDateString();
+      if (typeof val === 'string' || typeof val === 'number') {
+        const d = new Date(val);
+        return isNaN(d.getTime()) ? '' : d.toLocaleDateString();
+      }
+      return '';
+    };
+
     ipos.forEach((ipo) => {
       // Build activity feed
-      const createdAt = ipo.createdAt?.toDate().getTime() || 0;
+      const createdAt = getSafeTime(ipo.createdAt);
       if (createdAt > 0) {
         allEvents.push({
           id: `${ipo.id}-created`,
           type: 'created',
           title: `Created: ${ipo.ipoName}`,
-          dateStr: ipo.createdAt?.toDate().toLocaleDateString() || '',
+          dateStr: getSafeDateStr(ipo.createdAt),
           timestamp: createdAt,
         });
       }
       
       if (ipo.status === 'archived') {
-        const updatedAt = ipo.updatedAt?.toDate().getTime() || createdAt;
+        const updatedAt = getSafeTime(ipo.updatedAt, createdAt);
         allEvents.push({
           id: `${ipo.id}-archived`,
           type: 'archived',
           title: `Archived: ${ipo.ipoName}`,
-          dateStr: ipo.updatedAt?.toDate().toLocaleDateString() || '',
+          dateStr: getSafeDateStr(ipo.updatedAt),
           timestamp: updatedAt,
         });
       }
