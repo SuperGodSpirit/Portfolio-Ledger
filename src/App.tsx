@@ -27,6 +27,7 @@ const SettingsPage = React.lazy(() => import("./pages/SettingsPage"));
 const PendingAccess = React.lazy(() => import("./pages/PendingAccess"));
 const DeactivatedAccess = React.lazy(() => import("./pages/DeactivatedAccess"));
 const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
+const DeepDiveReport = React.lazy(() => import("./pages/DeepDiveReport"));
 
 const App = () => {
   useEffect(() => {
@@ -60,6 +61,11 @@ const App = () => {
         <Route path="/deactivated" element={<DeactivatedAccess />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
         <Route path="/terms" element={<TermsConditionsPage />} />
+        
+        {/* Deep Dive Report is accessible by any authenticated user (Owner/Manager/Viewer) */}
+        <Route element={<ProtectedRoute allowedRoles={["owner", "manager", "viewer"]} />}>
+          <Route path="/ipo/:id/deep-dive" element={<DeepDiveReport />} />
+        </Route>
 
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
           <Route path="/owner" element={<OwnerDashboard />} />
