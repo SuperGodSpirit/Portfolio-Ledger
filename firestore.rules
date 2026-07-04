@@ -107,11 +107,19 @@ service cloud.firestore {
     }
     
     // ==========================================
-    // IPO OUTLOOKS COLLECTION
+    // IPO OUTLOOKS & DEEP DIVES
     // ==========================================
     match /ipoOutlooks/{outlookId} {
       allow read: if isAuthenticated();
       allow write: if false; // Only backend scraper/AI logic
+    }
+    match /ipoDeepDives/{deepDiveId} {
+      allow read: if isAuthenticated();
+      allow write: if false; 
+    }
+    match /ipoDeepDiveHistory/{historyId} {
+      allow read: if isAuthenticated();
+      allow write: if false; 
     }
     
     // ==========================================

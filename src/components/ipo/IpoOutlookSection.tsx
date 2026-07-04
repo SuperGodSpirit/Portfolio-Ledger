@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import type { IpoOutlook } from "../../types/ipo-outlook";
-import { Loader2, AlertTriangle, Info, RefreshCw } from "lucide-react";
+import type { IpoDeepDive } from "../../types/ipo-deep-dive";
+import { Loader2, AlertTriangle, Info, RefreshCw, Cpu, FileText } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { auth } from "../../config/firebase";
 
@@ -17,6 +18,8 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [deepDive, setDeepDive] = useState<IpoDeepDive | null>(null);
+  const [deepDiveLoading, setDeepDiveLoading] = useState(false);
   
   const { ledgerUser } = useAuth();
   const canRefresh = ledgerUser?.role === 'owner' || ledgerUser?.role === 'manager';
@@ -38,24 +41,50 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
   useEffect(() => {
     const fetchOutlook = async () => {
       try {
-        setLoading(true);
         const docRef = doc(db, "ipoOutlooks", ipo.id);
-        const docSnap = await getDoc(docRef);
-        
-        if (docSnap.exists()) {
-          setOutlook(docSnap.data() as IpoOutlook);
-        } else {
-          setOutlook(null);
-        }
+        const unsubscribe = onSnapshot(docRef, (docSnap) => {
+          if (docSnap.exists()) {
+            setOutlook(docSnap.data() as IpoOutlook);
+          } else {
+            setOutlook(null);
+          }
+          setLoading(false);
+        });
+
+        return unsubscribe;
       } catch (err) {
         console.error("Failed to fetch IPO outlook:", err);
         setError("Failed to load outlook data");
-      } finally {
         setLoading(false);
       }
     };
 
-    fetchOutlook();
+    const fetchDeepDive = async () => {
+      try {
+        const deepDiveRef = doc(db, "ipoDeepDives", ipo.id);
+        const unsubscribe = onSnapshot(deepDiveRef, (docSnap) => {
+          if (docSnap.exists()) {
+            setDeepDive(docSnap.data() as IpoDeepDive);
+          } else {
+            setDeepDive(null);
+          }
+        });
+        return unsubscribe;
+      } catch (err) {
+        console.error("Failed to fetch deep dive:", err);
+      }
+    };
+
+    let unsubOutlook: any;
+    let unsubDeepDive: any;
+    
+    fetchOutlook().then(u => unsubOutlook = u);
+    fetchDeepDive().then(u => unsubDeepDive = u);
+
+    return () => {
+      if (unsubOutlook) unsubOutlook();
+      if (unsubDeepDive) unsubDeepDive();
+    };
   }, [ipo.id]);
 
   const handleRefresh = async () => {
@@ -107,10 +136,42 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
       if (data.data) {
         setOutlook(data.data);
       }
+      alert("Refresh initiated! Outlook will update shortly.");
     } catch (err: any) {
       alert(err.message);
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  const handleGenerateDeepDive = async () => {
+    try {
+      setDeepDiveLoading(true);
+      const user = auth.currentUser;
+      if (!user) throw new Error("Not authenticated");
+      const idToken = await user.getIdToken();
+
+      const response = await fetch('/.netlify/functions/generateIpoDeepDive-background', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${idToken}`
+        },
+        body: JSON.stringify({ ipoId: ipo.id })
+      });
+
+      if (!response.ok) {
+        const text = await response.text();
+        throw new Error(text || 'Failed to trigger deep dive generation');
+      }
+
+      alert("Deep Dive generation started! You will be notified in the notifications tab when it is ready.");
+      // Optimistically set status
+      setDeepDive(prev => prev ? { ...prev, status: 'generating' } : { status: 'generating' } as any);
+    } catch (err: any) {
+      alert(err.message);
+    } finally {
+      setDeepDiveLoading(false);
     }
   };
 
@@ -271,6 +332,66 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
           </p>
         </div>
       </div>
+
+      {/* Deep Dive Section */}
+      {canRefresh && (
+        <div className="border-t border-ledger-line p-4 bg-ledger-panel/50 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div>
+            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+              Professional Deep Dive Report
+            </h4>
+            <p className="text-xs text-ledger-muted mt-1 max-w-lg">
+              A comprehensive, data-driven AI research note including SWOT analysis, risk matrices, and comparative valuation.
+            </p>
+          </div>
+          
+          <div className="flex-shrink-0">
+            {deepDive?.status === 'generating' ? (
+              <button disabled className="text-xs flex items-center gap-1.5 px-4 py-2 bg-ledger-primary/10 text-ledger-primary rounded border border-ledger-primary/20">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Generating Report...
+              </button>
+            ) : deepDive?.status === 'completed' ? (
+              <div className="flex items-center gap-2">
+                <a 
+                  href={`/ipo/${ipo.id}/deep-dive`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-bold px-4 py-2 bg-ledger-primary hover:bg-ledger-primary/90 text-ledger-bg rounded transition-colors"
+                >
+                  <FileText className="h-4 w-4 inline-block mr-1" />
+                  View Deep Dive Report
+                </a>
+                <button 
+                  onClick={handleGenerateDeepDive}
+                  disabled={deepDiveLoading}
+                  title="Regenerate Report"
+                  className="p-2 bg-ledger-primary/10 hover:bg-ledger-primary/20 text-ledger-primary rounded transition-colors"
+                >
+                  <RefreshCw className={`h-4 w-4 ${deepDiveLoading ? 'animate-spin' : ''}`} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-col items-end gap-1">
+                <button 
+                  onClick={handleGenerateDeepDive}
+                  disabled={deepDiveLoading}
+                  className="text-xs font-bold px-4 py-2 bg-ledger-primary hover:bg-ledger-primary/90 text-ledger-bg rounded transition-colors flex items-center gap-2"
+                >
+                  <Cpu className="h-4 w-4" />
+                  Generate Deep Dive Report
+                </button>
+                {deepDive?.status === 'failed' && (
+                  <p className="text-xs text-red-500 flex items-center gap-1 mt-1">
+                    <AlertTriangle className="h-3 w-3" />
+                    Generation failed: {deepDive.lastError || 'Unknown error'}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };
