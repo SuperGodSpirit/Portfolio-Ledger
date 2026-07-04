@@ -25,6 +25,7 @@ type AuthContextValue = {
   error: string | null;
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string, termsVersion?: string, privacyVersion?: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -148,6 +149,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
+  const resetPassword = useCallback(async (email: string) => {
+    setError(null);
+    try {
+      const { sendPasswordResetEmail } = await import("firebase/auth");
+      await sendPasswordResetEmail(auth, email);
+    } catch (e: any) {
+      console.error("Password reset failed", e);
+      throw new Error(e.message || "Failed to send reset email");
+    }
+  }, []);
+
   const value = useMemo(
     () => ({
       firebaseUser,
@@ -157,8 +169,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       login,
       logout,
       register,
+      resetPassword,
     }),
-    [firebaseUser, ledgerUser, isLoading, error, login, logout, register],
+    [firebaseUser, ledgerUser, isLoading, error, login, logout, register, resetPassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

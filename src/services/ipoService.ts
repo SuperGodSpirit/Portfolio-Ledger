@@ -17,6 +17,18 @@ import type { LedgerUser } from "../types/user";
 import { createAuditLog } from "./auditService";
 import { notificationSender } from "./notificationSender";
 
+const getIpoCacheKeys = (uid: string) => ({
+  data: `ipos_cache_${uid}`,
+  time: `ipos_cache_time_${uid}`
+});
+const CACHE_DURATION_MS = 1000 * 60 * 60; // 1 hour
+
+export const clearIpoCache = (uid: string) => {
+  const keys = getIpoCacheKeys(uid);
+  sessionStorage.removeItem(keys.data);
+  sessionStorage.removeItem(keys.time);
+};
+
 const mapIpoDocument = (ipoId: string, data: Partial<IpoRecord>): IpoRecord => ({
   id: ipoId,
   ipoName: data.ipoName ?? "",
@@ -73,6 +85,7 @@ export const createIpo = async (values: IpoFormValues, user: LedgerUser) => {
     "ipoAlerts"
   ).catch(e => console.error("Failed to send IPO creation notification", e));
 
+  clearIpoCache(user.uid);
   return docRef.id;
 };
 
@@ -91,6 +104,8 @@ export const updateIpo = async (ipoId: string, values: IpoFormValues, user: Ledg
     description: `Edited IPO: ${values.ipoName}`,
     portfolioId: values.portfolioId,
   });
+
+  clearIpoCache(user.uid);
 };
 
 export const archiveIpo = async (ipoId: string, user: LedgerUser, ipoName: string, portfolioId: string) => {
@@ -108,6 +123,8 @@ export const archiveIpo = async (ipoId: string, user: LedgerUser, ipoName: strin
     description: `Archived IPO: ${ipoName}`,
     portfolioId,
   });
+
+  clearIpoCache(user.uid);
 };
 
 export const unarchiveIpo = async (ipoId: string, user: LedgerUser, ipoName: string, portfolioId: string) => {
@@ -125,6 +142,8 @@ export const unarchiveIpo = async (ipoId: string, user: LedgerUser, ipoName: str
     description: `Restored IPO: ${ipoName}`,
     portfolioId,
   });
+
+  clearIpoCache(user.uid);
 };
 
 export const updateSettlementStatus = async (
@@ -184,6 +203,8 @@ export const updateSettlementStatus = async (
     `${updatedFrom} pays ₹${updatedAmount} to ${updatedTo}`,
     "settlementAlerts"
   ).catch(e => console.error("Failed to send settlement notification", e));
+
+  clearIpoCache(user.uid);
 };
 
 export const getIpoById = async (ipoId: string): Promise<IpoRecord | null> => {
@@ -197,6 +218,19 @@ export const getIpoById = async (ipoId: string): Promise<IpoRecord | null> => {
 };
 
 export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
+  const keys = getIpoCacheKeys(user.uid);
+  const now = Date.now();
+  const cachedTime = sessionStorage.getItem(keys.time);
+  const cachedData = sessionStorage.getItem(keys.data);
+
+  if (cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
+    try {
+      return JSON.parse(cachedData) as IpoRecord[];
+    } catch (e) {
+      console.warn("Failed to parse cached IPOs", e);
+    }
+  }
+
   let iposQuery;
 
   if (user.role === "owner" || user.role === "manager") {
@@ -218,15 +252,21 @@ export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
     mapIpoDocument(ipoDoc.id, ipoDoc.data() as Partial<IpoRecord>),
   );
 
-  return records.sort((a, b) => {
+  const sortedRecords = records.sort((a, b) => {
     if (a.allotmentDate !== b.allotmentDate) {
       return b.allotmentDate.localeCompare(a.allotmentDate);
     }
     
-    const timeA = a.createdAt?.toMillis() ?? 0;
-    const timeB = b.createdAt?.toMillis() ?? 0;
+    // Handle both real Firestore Timestamps and JSON-parsed mocked timestamps
+    const timeA = a.createdAt ? (typeof a.createdAt.toMillis === 'function' ? a.createdAt.toMillis() : (a.createdAt as any).seconds * 1000) : 0;
+    const timeB = b.createdAt ? (typeof b.createdAt.toMillis === 'function' ? b.createdAt.toMillis() : (b.createdAt as any).seconds * 1000) : 0;
     return timeB - timeA;
   });
+
+  sessionStorage.setItem(keys.data, JSON.stringify(sortedRecords));
+  sessionStorage.setItem(keys.time, now.toString());
+
+  return sortedRecords;
 };
 
 export const filterIposForUser = (ipos: IpoRecord[], user: LedgerUser) => {

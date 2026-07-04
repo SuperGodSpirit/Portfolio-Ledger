@@ -304,8 +304,7 @@ async function run() {
   if (ipos.length > 0) {
     await updateFirestore(ipos);
   } else {
-    console.error("No IPOs scraped. Something might have changed on the website.");
-    process.exit(1);
+    console.log("No IPOs scraped. Something might have changed on the website or no IPOs are currently listed.");
   }
 }
 

@@ -8,12 +8,12 @@ import { useLoading } from "../context/LoadingContext";
 import AuthLayout from "../layouts/AuthLayout";
 
 const LoginPage = () => {
-  const { firebaseUser, ledgerUser, isLoading, error, login } = useAuth();
+  const { firebaseUser, ledgerUser, isLoading, error, login, resetPassword } = useAuth();
   const { withLoader } = useLoading();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -29,14 +29,34 @@ const LoginPage = () => {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError(null);
-    setIsSubmitting(true);
+    setResetMessage(null);
+
+    if (password.length < 6) {
+      setFormError("Password must be at least 6 characters long.");
+      return;
+    }
 
     try {
       await withLoader(() => login(email, password));
     } catch {
       setFormError("Invalid email or password.");
-    } finally {
-      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setFormError(null);
+    setResetMessage(null);
+    
+    if (!email) {
+      setFormError("Please enter your email to reset your password.");
+      return;
+    }
+
+    try {
+      await withLoader(() => resetPassword(email));
+      setResetMessage("Password reset email sent! Check your inbox.");
+    } catch (err: any) {
+      setFormError(err.message || "Failed to reset password.");
     }
   };
 
@@ -54,9 +74,9 @@ const LoginPage = () => {
 
       <form className="space-y-5" onSubmit={handleSubmit}>
         <label className="block">
-          <span className="mb-2 block text-sm font-medium text-[#c1cad6]">Email</span>
+          <span className="mb-2 block text-sm font-medium text-ledger-label">Email</span>
           <input
-            className="h-12 w-full rounded border border-ledger-line bg-[#11171d] px-4 text-white outline-none transition placeholder:text-[#596574] focus:border-ledger-green"
+            className="h-12 w-full rounded border border-ledger-line bg-ledger-input px-4 text-white outline-none transition placeholder:text-ledger-muted focus:border-ledger-green"
             type="email"
             autoComplete="email"
             value={email}
@@ -65,9 +85,18 @@ const LoginPage = () => {
           />
         </label>
         <label className="block">
-          <span className="mb-2 block text-sm font-medium text-[#c1cad6]">Password</span>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-medium text-ledger-label">Password</span>
+            <button
+              type="button"
+              onClick={handleResetPassword}
+              className="text-xs text-ledger-blue transition hover:text-white hover:underline hover:underline-offset-2"
+            >
+              Forgot password?
+            </button>
+          </div>
           <input
-            className="h-12 w-full rounded border border-ledger-line bg-[#11171d] px-4 text-white outline-none transition placeholder:text-[#596574] focus:border-ledger-green"
+            className="h-12 w-full rounded border border-ledger-line bg-ledger-input px-4 text-white outline-none transition placeholder:text-ledger-muted focus:border-ledger-green"
             type="password"
             autoComplete="current-password"
             value={password}
@@ -77,15 +106,21 @@ const LoginPage = () => {
         </label>
 
         {formError ? (
-          <div className="rounded border border-[#5b3232] bg-[#2a1718] px-4 py-3 text-sm text-[#ffb5b5]">
+          <div className="rounded border border-ledger-error-border bg-ledger-error-bg px-4 py-3 text-sm text-ledger-error-text">
             {formError}
           </div>
         ) : null}
 
+        {resetMessage ? (
+          <div className="rounded border border-ledger-green/30 bg-ledger-green/10 px-4 py-3 text-sm text-ledger-green">
+            {resetMessage}
+          </div>
+        ) : null}
+
         <div className="grid gap-3 sm:grid-cols-2">
-          <Button type="submit" disabled={isSubmitting || isLoading}>
+          <Button type="submit" disabled={isLoading}>
             <LogIn className="h-4 w-4" aria-hidden="true" />
-            {isSubmitting ? "Signing in" : "Login"}
+            Login
           </Button>
           <Button type="button" variant="secondary" onClick={() => setIsModalOpen(true)}>
             <UserPlus className="h-4 w-4" aria-hidden="true" />
@@ -95,13 +130,13 @@ const LoginPage = () => {
       </form>
 
       <div className="mt-12 pt-6 border-t border-ledger-line text-center space-y-4">
-        <p className="text-[11px] leading-relaxed text-[#8793a3]">
+        <p className="text-[11px] leading-relaxed text-ledger-gray">
           By using Portfolio Ledger, you agree to the <Link to="/terms" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Terms & Conditions</Link> and <Link to="/privacy" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Privacy Policy</Link>.
         </p>
-        <p className="text-[11px] leading-relaxed text-[#596574]">
+        <p className="text-[11px] leading-relaxed text-ledger-muted">
           Portfolio Ledger is an informational portfolio tracking and analytics platform and does not provide investment, legal, tax, accounting, or financial advice.
         </p>
-        <div className="flex items-center justify-between text-[10px] text-[#4a5568] pt-2">
+        <div className="flex items-center justify-between text-[10px] text-ledger-muted/80 pt-2">
           <span>Version {__APP_VERSION__}</span>
           <span>© 2026 Portfolio Ledger</span>
         </div>
