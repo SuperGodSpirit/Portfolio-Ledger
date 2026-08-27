@@ -18,7 +18,22 @@ const formatTimestamp = (ipo: IpoRecord) => {
     return "Not available";
   }
 
-  return timestamp.toDate().toLocaleDateString("en-IN", {
+  let date: Date;
+  if (typeof (timestamp as any).toDate === 'function') {
+    date = (timestamp as any).toDate();
+  } else if ((timestamp as any).seconds) {
+    date = new Date((timestamp as any).seconds * 1000);
+  } else if ((timestamp as any)._seconds) {
+    date = new Date((timestamp as any)._seconds * 1000);
+  } else {
+    date = new Date(timestamp as any);
+  }
+
+  if (isNaN(date.getTime())) {
+    return "Invalid Date";
+  }
+
+  return date.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
     year: "numeric",

@@ -1,7 +1,8 @@
 import { FileClock, Plus, ShieldCheck, Users, WalletCards, Activity, Briefcase, TrendingUp, Trophy, ArrowRight } from "lucide-react";
 import CountUp from "react-countup";
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
+import { getTrueIpoStatus } from "../../utils/ipoUtils";
 
 import { getIpos, filterIposForUser } from "../../services/ipoService";
 import { useAuth } from "../../context/AuthContext";
@@ -44,7 +45,7 @@ const DashboardShell = ({ basePath, readOnly = false, portfolioIdFilter }: Dashb
   }, [readOnly, ledgerUser, portfolioIdFilter]);
 
   const metrics = useMemo(() => {
-    const activeIpos = ipos.filter((ipo) => ipo.status === "active");
+    const activeIpos = ipos.filter((ipo) => getTrueIpoStatus(ipo) === "active");
 
     const portfolioProfits: Record<string, number> = {};
     const portfolioCounts: Record<string, number> = {};

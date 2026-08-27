@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { getMarketIpos, getMarketIpoMetadata } from "../services/marketIpoService";
 import type { MarketIpo, MarketIpoFetchMetadata } from "../types/market-ipo";
 import Spinner from "../components/ui/Spinner";
+import { getTrueIpoStatus, filterTrueActiveIpos, filterTrueUpcomingIpos } from "../utils/ipoUtils";
 import MarketIpoDetailModal from "../components/ipo/MarketIpoDetailModal";
 import DashboardLayout from "../layouts/DashboardLayout";
 
@@ -36,9 +37,9 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
     fetchData();
   }, []);
 
-  const activeIpos = ipos.filter(i => i.status === 'active');
-  const upcomingIpos = ipos.filter(i => i.status === 'upcoming');
-  const recentIpos = ipos.filter(i => i.status === 'closed' || i.status === 'listed')
+  const activeIpos = filterTrueActiveIpos(ipos);
+  const upcomingIpos = filterTrueUpcomingIpos(ipos);
+  const recentIpos = ipos.filter(i => getTrueIpoStatus(i) === 'closed' || getTrueIpoStatus(i) === 'listed')
                           .sort((a, b) => new Date(b.closeDate || 0).getTime() - new Date(a.closeDate || 0).getTime())
                           .slice(0, 5);
 
