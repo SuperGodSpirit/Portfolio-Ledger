@@ -34,6 +34,7 @@ jobs:
         FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
+        NODE_OPTIONS: "--max-http-header-size=16384"
       run: |
         node scrape-ipos.js
         npx tsx generate-outlooks.ts
