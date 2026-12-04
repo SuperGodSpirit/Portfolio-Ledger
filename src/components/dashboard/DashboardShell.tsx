@@ -6,8 +6,6 @@ import {
   Activity,
   Briefcase,
   Trophy,
-  Eye,
-  EyeOff,
   UserCheck,
   Layers,
   ExternalLink,
@@ -27,6 +25,7 @@ import type { IpoRecord } from "../../types/ipo";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import PortfolioAccessPanel from "./PortfolioAccessPanel";
+import StealthModeButton from "./StealthModeButton";
 import PersonalLedgerSection from "../personal/PersonalLedgerSection";
 import ApplyPersonalIpoModal from "../ipo/ApplyPersonalIpoModal";
 
@@ -43,7 +42,7 @@ const DashboardShell = ({
   portfolioIdFilter,
 }: DashboardShellProps) => {
   const { ledgerUser } = useAuth();
-  const { isStealthMode, toggleStealthMode, formatStealthMoney, formatStealthName } = useStealth();
+  const { isStealthMode, formatStealthMoney, formatStealthName } = useStealth();
   const [ipos, setIpos] = useState<IpoRecord[]>([]);
   const [personalIpos, setPersonalIpos] = useState<PersonalIpoRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -362,19 +361,7 @@ const DashboardShell = ({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={toggleStealthMode}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
-                isStealthMode
-                  ? "border-amber-500/40 bg-amber-500/10 text-ledger-amber"
-                  : "border-white/10 bg-white/5 text-ledger-gray hover:text-white hover:border-white/20"
-              }`}
-              title="Toggle Screen-Sharing / Privacy Mode"
-            >
-              {isStealthMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span>Stealth Mode: {isStealthMode ? "ON" : "OFF"}</span>
-            </button>
+            <StealthModeButton />
           </div>
         )}
 
@@ -405,7 +392,7 @@ const DashboardShell = ({
                           ownerPersonalMetrics.ownerTotalTakeHome
                         )}`}
                       >
-                        {ownerPersonalMetrics.ownerTotalTakeHome === 0 ? "₹0" : (
+                        {isStealthMode || ownerPersonalMetrics.ownerTotalTakeHome === 0 ? formatStealthMoney("₹0") : (
                           <CountUp
                             start={0}
                             end={ownerPersonalMetrics.ownerTotalTakeHome}
@@ -441,7 +428,7 @@ const DashboardShell = ({
                           metrics.totalProfitLoss
                         )}`}
                       >
-                        {metrics.totalProfitLoss === 0 ? "₹0" : (
+                        {isStealthMode || metrics.totalProfitLoss === 0 ? formatStealthMoney("₹0") : (
                           <CountUp
                             start={0}
                             end={metrics.totalProfitLoss}
@@ -480,7 +467,7 @@ const DashboardShell = ({
                         metrics.userShareTotal
                       )}`}
                     >
-                      {metrics.userShareTotal === 0 ? "₹0" : (
+                      {isStealthMode || metrics.userShareTotal === 0 ? formatStealthMoney("₹0") : (
                         <CountUp
                           start={0}
                           end={metrics.userShareTotal}
@@ -513,7 +500,7 @@ const DashboardShell = ({
                         metrics.bestIpo?.pl || 0
                       )}`}
                     >
-                      {metrics.bestIpo ? formatPL(metrics.bestIpo.pl) : "₹0"}
+                      {metrics.bestIpo ? formatPL(metrics.bestIpo.pl) : formatStealthMoney("₹0")}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">

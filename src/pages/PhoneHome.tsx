@@ -1,6 +1,7 @@
 import { ArrowRight, Bell, CalendarDays, Plus, TrendingUp } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import StealthModeButton from "../components/dashboard/StealthModeButton";
 import { useAuth } from "../context/AuthContext";
 import { useStealth } from "../context/StealthContext";
 import { useInAppNotifications } from "../hooks/useInAppNotifications";
@@ -76,7 +77,10 @@ const PhoneHome = () => {
   return (
     <DashboardLayout title="PaisaFolio" subtitle="Home" phoneHome>
       <div className="phone-home">
-        <h1>{greeting}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1>{greeting}</h1>
+          {ledgerUser?.role === "manager" && <StealthModeButton />}
+        </div>
 
         <section className="phone-balance" aria-label="Your IPO balances" aria-busy={profitLoading}>
           <p>Your total realized profit</p>

@@ -3,12 +3,13 @@ import { User, Users } from "lucide-react";
 import DashboardShell from "../components/dashboard/DashboardShell";
 import DashboardLayout from "../layouts/DashboardLayout";
 import NotificationPromptCard from "../components/dashboard/NotificationPromptCard";
+import StealthModeButton from "../components/dashboard/StealthModeButton";
 import PersonalLedgerPanel from "../components/personal/PersonalLedgerPanel";
 
 const ManagerDashboard = () => {
   const [activeTab, setActiveTab] = useState<"groups" | "personal">("groups");
 
-  const headerRight = (
+  const tabSelector = (
     <div className="flex items-center rounded-lg border border-ledger-line bg-[#11171d] p-1">
       <button
         type="button"
@@ -41,7 +42,12 @@ const ManagerDashboard = () => {
     <DashboardLayout
       title="Portfolio Director"
       subtitle={activeTab === "groups" ? "Portfolio operations" : "Personal IPOs & Listing Profits"}
-      headerRight={headerRight}
+      headerRight={(
+        <div className="flex flex-wrap items-center gap-2">
+          {tabSelector}
+          <StealthModeButton />
+        </div>
+      )}
     >
       <NotificationPromptCard />
       {activeTab === "groups" ? (
