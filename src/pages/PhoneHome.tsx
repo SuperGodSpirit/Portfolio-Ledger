@@ -74,7 +74,7 @@ const PhoneHome = () => {
   const latest = notifications[0];
 
   return (
-    <DashboardLayout title="Portfolio Ledger" subtitle="Home" phoneHome>
+    <DashboardLayout title="PaisaFolio" subtitle="Home" phoneHome>
       <div className="phone-home">
         <h1>{greeting}</h1>
 

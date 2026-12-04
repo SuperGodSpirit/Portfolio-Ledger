@@ -18,7 +18,7 @@ const PrivacyPolicyPage = () => {
             
             <section>
               <h2 className="text-lg font-medium text-white mb-3">1. Information Collected</h2>
-              <p>We collect and process the minimum amount of information necessary to operate the Portfolio Ledger platform. This includes Authentication Data (email address, unique user identifiers), Portfolio Data (mathematical inputs, ratios, and records you submit), Audit Logs (timestamps of your actions), and Notification Data.</p>
+              <p>We collect and process the minimum amount of information necessary to operate the PaisaFolio platform. This includes Authentication Data (email address, unique user identifiers), Portfolio Data (mathematical inputs, ratios, and records you submit), Audit Logs (timestamps of your actions), and Notification Data.</p>
             </section>
 
             <section>

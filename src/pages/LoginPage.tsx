@@ -12,7 +12,7 @@ import AuthLayout from "../layouts/AuthLayout";
 
 const googleSignInErrors: Record<string, string> = {
   "auth/account-exists-with-different-credential": "An account already uses this email. Sign in with your original method.",
-  "auth/popup-blocked": "Allow pop-ups for Portfolio Ledger, then try again.",
+  "auth/popup-blocked": "Allow pop-ups for PaisaFolio, then try again.",
   "auth/operation-not-allowed": "Google sign-in is currently unavailable.",
   "auth/unauthorized-domain": "Google sign-in is unavailable on this address.",
   "auth/network-request-failed": "Check your internet connection and try again.",
@@ -132,7 +132,7 @@ const LoginPage = () => {
         {isPhone ? (
           <div className="phone-login-brand flex items-center gap-3">
             <span className="phone-brand-icon"><KeyRound size={19} aria-hidden="true" /></span>
-            <p className="text-lg font-semibold text-white">Portfolio Ledger</p>
+            <p className="text-lg font-semibold text-white">PaisaFolio</p>
           </div>
         ) : (
           <>
@@ -251,14 +251,14 @@ const LoginPage = () => {
 
       <div className="mt-12 pt-6 border-t border-ledger-line text-center space-y-4 max-sm:mt-8">
         <p className="text-[11px] leading-relaxed text-ledger-gray">
-          By using Portfolio Ledger, you agree to the <Link to="/terms" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Terms & Conditions</Link> and <Link to="/privacy" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Privacy Policy</Link>.
+          By using PaisaFolio, you agree to the <Link to="/terms" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Terms & Conditions</Link> and <Link to="/privacy" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Privacy Policy</Link>.
         </p>
         <p className="text-[11px] leading-relaxed text-ledger-muted">
-          Portfolio Ledger is an informational portfolio tracking and analytics platform and does not provide investment, legal, tax, accounting, or financial advice.
+          PaisaFolio is an informational portfolio tracking and analytics platform and does not provide investment, legal, tax, accounting, or financial advice.
         </p>
         <div className="flex items-center justify-between gap-3 pt-2 text-[11px] text-ledger-gray">
           <AppVersion />
-          <span>© 2026 Portfolio Ledger</span>
+          <span>© 2026 PaisaFolio</span>
         </div>
       </div>
 

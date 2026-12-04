@@ -94,8 +94,8 @@ const DashboardLayout = ({
                 <WalletCards className="h-5 w-5 text-ledger-green" aria-hidden="true" />
               </div>
               <div className="hidden sm:block">
-                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-[#8793a3]">
-                  Portfolio Ledger
+                <p className="text-[10px] font-bold tracking-[0.25em] text-[#8793a3]">
+                  PaisaFolio
                 </p>
                 <h1 className="text-xl font-semibold text-white tracking-tight">{title}</h1>
               </div>
@@ -143,7 +143,7 @@ const DashboardLayout = ({
                       Privacy mode
                     </button>
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-ledger-line px-3 pb-1 pt-3">
-                      <span className="text-xs text-ledger-gray">Portfolio Ledger</span>
+                      <span className="text-xs text-ledger-gray">PaisaFolio</span>
                       <AppVersion />
                     </div>
                   </div>
@@ -193,7 +193,7 @@ const DashboardLayout = ({
 
       <footer className={isPhone ? "phone-footer" : "mt-auto py-6 border-t border-ledger-line text-center px-4"}>
         <p className="text-[10px] uppercase tracking-widest text-[#596574] leading-relaxed max-w-4xl mx-auto">
-          Information provided by Portfolio Ledger is for tracking, reporting, and analytical purposes only and does not constitute financial, legal, accounting, tax, or investment advice.
+          Information provided by PaisaFolio is for tracking, reporting, and analytical purposes only and does not constitute financial, legal, accounting, tax, or investment advice.
         </p>
       </footer>
       {isPhone && ledgerUser && (

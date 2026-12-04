@@ -1,4 +1,4 @@
-# Portfolio Ledger
+# PaisaFolio
 
 ## What’s new in v2.3.0
 
@@ -11,7 +11,7 @@
 
 ## Overview
 
-Portfolio Ledger is an approval-based web app for tracking Indian IPO applications. It supports personal demat records and shared group portfolios, with market research, allotment tracking, profit and loss calculations, member entitlements, settlements, and Excel exports.
+PaisaFolio is an approval-based web app for tracking Indian IPO applications. It supports personal demat records and shared group portfolios, with market research, allotment tracking, profit and loss calculations, member entitlements, settlements, and Excel exports.
 
 The app uses React, TypeScript, Vite, Tailwind CSS, Firebase Authentication, and Firestore. Its dark interface uses role-based access for portfolio and administrative features.
 
@@ -288,7 +288,7 @@ A complete data export center for generating Excel (`.xlsx`) reports:
 - Note: "Report will be processed locally in your browser. No data leaves your device."
 
 #### Excel Output Quality
-- Professional formatting: branded header with "Portfolio Ledger" title, report name, generation timestamp, and generated-by name
+- Professional formatting: branded header with "PaisaFolio" title, report name, generation timestamp, and generated-by name
 - Frozen header rows for easy scrolling
 - Alternating row colors for readability
 - INR currency formatting (₹) with red negative numbers

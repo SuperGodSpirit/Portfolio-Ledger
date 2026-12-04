@@ -16,7 +16,7 @@ export const PhoneHeader = ({ basePath }: { basePath: string }) => (
   <header className="phone-topbar">
     <Link className="phone-wordmark" to={basePath || "/"}>
       <span className="phone-brand-icon"><WalletCards size={19} aria-hidden="true" /></span>
-      <span>Portfolio <strong>Ledger</strong></span>
+      <span>Paisa<strong>Folio</strong></span>
     </Link>
   </header>
 );

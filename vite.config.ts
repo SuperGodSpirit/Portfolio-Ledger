@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico", "apple-touch-icon.png", "pwa-192x192.svg", "pwa-512x512.svg"],
       manifest: {
-        name: "Portfolio Ledger",
-        short_name: "PortfolioLedger",
+        name: "PaisaFolio",
+        short_name: "PaisaFolio",
         description: "Track and manage your IPO applications and portfolios",
         theme_color: "#ffffff",
         icons: [

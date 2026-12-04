@@ -117,7 +117,7 @@ export const exportPersonalRealizedGains = async (
     import("file-saver"),
   ]);
   const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Portfolio Ledger";
+  workbook.creator = "PaisaFolio";
   workbook.created = new Date();
 
   const sheet = workbook.addWorksheet("Realized Gains");
@@ -126,10 +126,10 @@ export const exportPersonalRealizedGains = async (
   sheet.spliceRows(
     1,
     0,
-    ["Portfolio Ledger — Personal IPO Realized Gains"],
+    ["PaisaFolio — Personal IPO Realized Gains"],
     [`Investor: ${user.name}`],
     [],
-    [`Generated ${new Date().toLocaleString("en-IN")} · Portfolio Ledger v${__APP_VERSION__}`],
+    [`Generated ${new Date().toLocaleString("en-IN")} · PaisaFolio v${__APP_VERSION__}`],
     ["Realized gains and losses after selling charges"],
     []
   );
@@ -248,5 +248,5 @@ export const exportPersonalRealizedGains = async (
   const blob = new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   });
-  saveAs(blob, `Personal_IPO_Realized_Gains_${user.name.replace(/\s+/g, "_")}.xlsx`);
+  saveAs(blob, `PaisaFolio_Personal_IPO_Realized_Gains_${user.name.replace(/\s+/g, "_")}.xlsx`);
 };

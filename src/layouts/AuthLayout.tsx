@@ -17,7 +17,7 @@ const AuthLayout = ({ children }: { children: ReactNode }) => (
             Institutional Grade
           </p>
           <h1 className="max-w-xl text-4xl font-semibold leading-tight text-white lg:text-5xl">
-            Portfolio Ledger
+            PaisaFolio
           </h1>
           <p className="mt-4 text-sm text-[#8793a3] max-w-sm leading-relaxed">
             A strictly confidential organizational system designed exclusively for managed private investment groups.

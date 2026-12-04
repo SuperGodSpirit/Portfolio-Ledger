@@ -120,7 +120,7 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
 
       <div className="mb-6 rounded border border-ledger-amber/20 bg-ledger-amber/5 p-4">
         <p className="text-xs leading-relaxed text-ledger-amber/90">
-          <strong>Important:</strong> Settlement information displayed by Portfolio Ledger is generated solely from user-provided records and predefined allocation ratios. Portfolio Ledger does not process payments, facilitate transfers, collect debts, enforce obligations, or act as an intermediary. Users are solely responsible for independently verifying all figures before taking action.
+          <strong>Important:</strong> Settlement information displayed by PaisaFolio is generated solely from user-provided records and predefined allocation ratios. PaisaFolio does not process payments, facilitate transfers, collect debts, enforce obligations, or act as an intermediary. Users are solely responsible for independently verifying all figures before taking action.
         </p>
       </div>
 

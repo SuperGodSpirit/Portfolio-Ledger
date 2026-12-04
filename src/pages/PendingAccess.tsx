@@ -24,7 +24,7 @@ const PendingAccess = () => {
             <div className="flex-1 p-6 md:p-12 lg:p-20 order-2 md:order-1 flex flex-col justify-center border-t md:border-t-0 md:border-r border-ledger-line">
                 <div className="max-w-xl mx-auto md:mx-0 w-full space-y-12">
                     <div>
-                        <h1 className="text-3xl md:text-5xl font-bold mb-4 tracking-tight">Portfolio Ledger</h1>
+                        <h1 className="text-3xl md:text-5xl font-bold mb-4 tracking-tight">PaisaFolio</h1>
                         <p className="text-[#8793a3] text-lg leading-relaxed">
                             A centralized platform for structured IPO evaluation, coordinated applications, and transparent tracking.
                         </p>

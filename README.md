@@ -1,5 +1,5 @@
 <div align="center">
-  <h1>📈 Portfolio Ledger</h1>
+  <h1>📈 PaisaFolio</h1>
   <p><strong>A private, invite-only platform for independent Indian IPO investors.</strong></p>
   
   [![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)](#)
@@ -15,9 +15,9 @@
 
 ## 📖 Overview
 
-**Portfolio Ledger** is a sophisticated, centralized record-keeping and mathematical utility designed to help families and private investor groups manage and track their distributed household demat accounts during Initial Public Offerings (IPOs) in the Indian stock market. 
+**PaisaFolio** is a sophisticated, centralized record-keeping and mathematical utility designed to help families and private investor groups manage and track their distributed household demat accounts during Initial Public Offerings (IPOs) in the Indian stock market.
 
-Instead of messy spreadsheets, Portfolio Ledger provides a secure, role-based dashboard to manage the entire IPO lifecycle: from automated market research and AI-driven forecasting to recording family allotments, calculating household profit/loss, and orchestrating complex internal financial reconciliations.
+Instead of messy spreadsheets, PaisaFolio provides a secure, role-based dashboard to manage the entire IPO lifecycle: from automated market research and AI-driven forecasting to recording family allotments, calculating household profit/loss, and orchestrating complex internal financial reconciliations.
 
 ---
 
@@ -59,8 +59,8 @@ Instead of messy spreadsheets, Portfolio Ledger provides a secure, role-based da
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/supergodspirit/portfolio-ledger.git
-   cd portfolio-ledger
+   git clone https://github.com/supergodspirit/portfolio-ledger.git paisafolio
+   cd paisafolio
    ```
 
 2. **Install dependencies:**

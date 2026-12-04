@@ -21,7 +21,7 @@ const DeactivatedAccess = () => {
                 <div>
                     <h2 className="text-xl font-bold text-white mb-2">Account Deactivated</h2>
                     <p className="text-[#8793a3] text-sm">
-                        Your account has been deactivated by an administrator. You no longer have access to the portfolio ledger.
+                        Your account has been deactivated by an administrator. You no longer have access to PaisaFolio.
                     </p>
                 </div>
 

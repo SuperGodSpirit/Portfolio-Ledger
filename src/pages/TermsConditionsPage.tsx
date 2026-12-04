@@ -18,7 +18,7 @@ const TermsConditionsPage = () => {
             
             <section>
               <h2 className="text-lg font-medium text-white mb-3">1. Platform Nature</h2>
-              <p>Portfolio Ledger (the "Platform") is strictly a portfolio tracking, record-keeping, reporting, analytics, and mathematical calculation utility. Users apply for IPOs entirely independently using their own personal PAN cards, Demat accounts, brokers, and funds. Portfolio Ledger strictly provides record-keeping, calculation, reporting, reconciliation, and analytics functionality. Portfolio Ledger does not pool funds, execute trades, manage investments, facilitate transfers, or operate collective investment arrangements.</p>
+              <p>PaisaFolio (the "Platform") is strictly a portfolio tracking, record-keeping, reporting, analytics, and mathematical calculation utility. Users apply for IPOs entirely independently using their own personal PAN cards, Demat accounts, brokers, and funds. PaisaFolio strictly provides record-keeping, calculation, reporting, reconciliation, and analytics functionality. PaisaFolio does not pool funds, execute trades, manage investments, facilitate transfers, or operate collective investment arrangements.</p>
             </section>
 
             <section>
@@ -43,7 +43,7 @@ const TermsConditionsPage = () => {
 
             <section>
               <h2 className="text-lg font-medium text-white mb-3">6. Limitation of Liability</h2>
-              <p>To the maximum extent permitted by law, the operator(s) of Portfolio Ledger shall not be liable for any direct, indirect, incidental, special, consequential, or punitive damages resulting from your use of the Platform. This includes, but is not limited to, liability for investment losses, adverse tax consequences, data loss or corruption, calculation errors, or missed investment opportunities. Use of the platform is strictly at your own risk.</p>
+              <p>To the maximum extent permitted by law, the operator(s) of PaisaFolio shall not be liable for any direct, indirect, incidental, special, consequential, or punitive damages resulting from your use of the Platform. This includes, but is not limited to, liability for investment losses, adverse tax consequences, data loss or corruption, calculation errors, or missed investment opportunities. Use of the platform is strictly at your own risk.</p>
             </section>
 
             <section>

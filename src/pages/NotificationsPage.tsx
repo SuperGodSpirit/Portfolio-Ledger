@@ -51,7 +51,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
     >
       <div className="mb-6 rounded border border-ledger-amber/20 bg-ledger-amber/5 p-4">
         <p className="text-[11px] leading-relaxed text-ledger-amber/90">
-          <strong>Important:</strong> Notifications and alerts are provided for convenience only. They do not constitute financial advice, and Portfolio Ledger accepts no liability for missed deadlines or inaccurate event data.
+          <strong>Important:</strong> Notifications and alerts are provided for convenience only. They do not constitute financial advice, and PaisaFolio accepts no liability for missed deadlines or inaccurate event data.
         </p>
       </div>
 

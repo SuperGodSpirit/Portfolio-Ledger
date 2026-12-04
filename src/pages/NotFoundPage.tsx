@@ -3,7 +3,7 @@ const NotFoundPage = () => (
   <main className="phone-status flex min-h-screen items-center justify-center bg-ledger-ink px-6 text-ledger-steel">
     <section className="w-full max-w-md rounded border border-ledger-line bg-ledger-panel p-7 shadow-ledger">
       <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-ledger-green">
-        Portfolio Ledger
+        PaisaFolio
       </p>
       <h1 className="mb-3 text-2xl font-semibold text-white">Page not found</h1>
       <p className="mb-6 text-sm leading-6 text-[#9aa6b5]">
