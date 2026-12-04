@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 const NotFoundPage = () => (
-  <main className="flex min-h-screen items-center justify-center bg-ledger-ink px-6 text-ledger-steel">
+  <main className="phone-status flex min-h-screen items-center justify-center bg-ledger-ink px-6 text-ledger-steel">
     <section className="w-full max-w-md rounded border border-ledger-line bg-ledger-panel p-7 shadow-ledger">
       <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-ledger-green">
         Portfolio Ledger

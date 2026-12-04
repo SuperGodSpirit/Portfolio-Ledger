@@ -89,7 +89,7 @@ export default function DeepDiveReport() {
   ];
 
   return (
-    <div className="min-h-screen bg-ledger-bg pb-20 font-sans text-ledger-text max-xl:[overflow-wrap:anywhere] print:bg-white print:text-black">
+    <div className="phone-report min-h-screen bg-ledger-bg pb-20 font-sans text-ledger-text max-xl:[overflow-wrap:anywhere] print:bg-white print:text-black">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-ledger-panel/90 backdrop-blur-md border-b border-ledger-line p-4 print:static print:bg-white print:border-b-2 print:border-gray-800">
         <Link to={marketPath} className="hidden min-h-11 items-center gap-2 text-sm text-ledger-green max-sm:inline-flex print:hidden">

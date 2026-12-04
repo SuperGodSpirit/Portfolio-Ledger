@@ -31,7 +31,7 @@ const NotificationPromptCard: React.FC = () => {
   if (!isVisible) return null;
 
   return (
-    <div className="bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-xl p-6 shadow-sm mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+    <div className="phone-notification-prompt bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-100 rounded-xl p-6 shadow-sm mb-6 flex flex-col sm:flex-row items-center justify-between gap-4">
       <div className="flex items-start gap-4">
         <div className="bg-indigo-100 p-3 rounded-full flex-shrink-0">
           <Bell className="w-6 h-6 text-indigo-600" />
