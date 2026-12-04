@@ -34,7 +34,7 @@ export type IpoMemberEntry = {
   allottedLots?: number;
   appliedAmount: number;
   allottedAmount: number;
-  finalBankCredit: number;
+  finalBankCredit: number | null;
 };
 
 export type IpoRecord = {
@@ -45,6 +45,7 @@ export type IpoRecord = {
   psrVersionId?: string; // Links to the PSR version used for calculation
   lockedPsr?: PortfolioMember[]; // Stores the exact PSR array used during creation
   allotmentDate: string;
+  allotmentRecorded?: boolean;
   lotValue?: number | null;
   memberEntries: Record<string, IpoMemberEntry>;
   status: IpoStatus;
@@ -62,6 +63,7 @@ export type IpoFormValues = {
   psrVersionId?: string;
   lockedPsr?: PortfolioMember[];
   allotmentDate: string;
+  allotmentRecorded?: boolean;
   lotValue: number | null;
   status: IpoStatus;
   memberEntries: Record<string, IpoMemberEntry>;

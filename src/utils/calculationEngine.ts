@@ -1,13 +1,32 @@
 import type { CalculationSnapshot, IpoMemberEntry, MemberEntitlement, SettlementInstruction } from "../types/ipo";
 import type { PortfolioMember } from "../types/portfolio";
 
+export const getGroupIpoStage = (entries: Record<string, IpoMemberEntry>, allotmentRecorded: boolean) => {
+  if (!allotmentRecorded) return "Awaiting allotment";
+  const allotted = Object.values(entries).filter((entry) => entry.allottedAmount > 0 || (entry.allottedLots ?? 0) > 0);
+  if (allotted.length === 0) return "No allotment";
+  if (allotted.some((entry) => entry.finalBankCredit == null)) return "Awaiting sale proceeds";
+  return "Ready to settle";
+};
+
 export const calculateIpoSettlement = (
   memberEntries: Record<string, IpoMemberEntry>,
   portfolioMembers: PortfolioMember[],
-  previousInstructions?: SettlementInstruction[]
+  previousInstructions?: SettlementInstruction[],
+  allotmentRecorded = true,
 ): CalculationSnapshot => {
   let totalProfitLoss = 0;
-  let totalInvestment = 0;
+  const entries = Object.values(memberEntries);
+  const totalInvestment = entries.reduce((total, entry) => total + entry.allottedAmount, 0);
+  const stage = getGroupIpoStage(memberEntries, allotmentRecorded);
+  if (stage === "Awaiting allotment" || stage === "Awaiting sale proceeds") {
+    return {
+      totalInvestment: Math.round(totalInvestment * 100) / 100,
+      totalProfitLoss: 0,
+      memberEntitlements: [],
+      settlementInstructions: [],
+    };
+  }
   const actuals: Record<string, number> = {};
 
   // 1. Calculate Actuals and Total P/L
@@ -16,14 +35,13 @@ export const calculateIpoSettlement = (
     actuals[member.code] = 0; // Default to 0
   });
 
-  Object.values(memberEntries || {}).forEach((entry) => {
+  entries.forEach((entry) => {
     // Only process if they actually applied/were allotted anything, though 0 is fine too.
     const allotted = entry.allottedAmount || 0;
     const finalCredit = entry.finalBankCredit || 0;
     const actual = finalCredit - allotted;
     actuals[entry.memberCode] = actual;
     totalProfitLoss += actual;
-    totalInvestment += allotted;
   });
 
   // 2. Calculate Entitlements

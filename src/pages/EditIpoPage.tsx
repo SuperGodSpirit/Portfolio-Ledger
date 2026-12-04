@@ -6,7 +6,7 @@ import DashboardLayout from "../layouts/DashboardLayout";
 import { useAuth } from "../context/AuthContext";
 import { useLoading } from "../context/LoadingContext";
 import { getIpoById, updateIpo } from "../services/ipoService";
-import { getPortfolios } from "../services/portfolioService";
+import { getPortfolios, getPsrVersionMembers } from "../services/portfolioService";
 import type { IpoFormValues, IpoRecord } from "../types/ipo";
 import type { Portfolio } from "../types/portfolio";
 
@@ -45,10 +45,15 @@ const EditIpoPage = ({ basePath }: EditIpoPageProps) => {
           getIpoById(ipoId),
         ]);
 
+        if (ipoRecord?.psrVersionId && !ipoRecord.lockedPsr?.length) {
+          const lockedPsr = await getPsrVersionMembers(ipoRecord.portfolioId, ipoRecord.psrVersionId);
+          if (!lockedPsr?.length) throw new Error("The original profit-sharing ratio is unavailable.");
+          ipoRecord.lockedPsr = lockedPsr;
+        }
         setPortfolios(portfolioRecords);
         setIpo(ipoRecord);
-      } catch {
-        setError("Unable to load IPO record.");
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Unable to load IPO record.");
       } finally {
         setIsLoading(false);
       }
@@ -66,7 +71,10 @@ const EditIpoPage = ({ basePath }: EditIpoPageProps) => {
       ipoName: ipo.ipoName,
       portfolioId: ipo.portfolioId,
       portfolioName: ipo.portfolioName,
+      psrVersionId: ipo.psrVersionId,
+      lockedPsr: ipo.lockedPsr,
       allotmentDate: ipo.allotmentDate,
+      allotmentRecorded: ipo.allotmentRecorded,
       lotValue: ipo.lotValue ?? null,
       status: ipo.status,
       memberEntries: ipo.memberEntries,

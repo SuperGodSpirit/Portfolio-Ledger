@@ -5,9 +5,10 @@ import {
   doc,
   getDocs,
   query,
+  runTransaction,
   serverTimestamp,
-  updateDoc,
   where,
+  type Timestamp,
 } from "firebase/firestore";
 import ExcelJS from "exceljs";
 import saveAs from "file-saver";
@@ -15,7 +16,7 @@ import { db } from "../config/firebase";
 import type { PersonalIpoFormValues, PersonalIpoRecord } from "../types/personal-ipo";
 import type { LedgerUser } from "../types/user";
 import { createAuditLog } from "./auditService";
-import { getPersonalIpoAllottedShares, isRealizedPersonalIpo } from "../utils/personalIpoCalculations";
+import { getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../utils/personalIpoCalculations";
 
 const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => ({
   id: docId,
@@ -37,6 +38,7 @@ const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => 
   allottedCount: data.allottedCount || 0,
   sellingPricePerShare: data.sellingPricePerShare ?? null,
   totalProceeds: data.totalProceeds ?? null,
+  sales: data.sales,
   netProfit: data.netProfit || 0,
   notes: data.notes || "",
   createdAt: data.createdAt || null,
@@ -70,12 +72,17 @@ export const createPersonalIpo = async (
 export const updatePersonalIpo = async (
   id: string,
   values: Partial<PersonalIpoFormValues>,
-  user: LedgerUser
+  user: LedgerUser,
+  expectedUpdatedAt: Timestamp | null,
 ): Promise<void> => {
   const docRef = doc(db, "personal_ipos", id);
-  await updateDoc(docRef, {
-    ...values,
-    updatedAt: serverTimestamp(),
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(docRef);
+    if (!snapshot.exists()) throw new Error("This IPO record was removed. Reopen the ledger to refresh.");
+    const current = snapshot.get("updatedAt") as Timestamp | undefined;
+    const unchanged = current ? expectedUpdatedAt != null && current.isEqual(expectedUpdatedAt) : expectedUpdatedAt == null;
+    if (!unchanged) throw new Error("This IPO changed while you were editing. Reopen the ledger and try again.");
+    transaction.update(docRef, { ...values, updatedAt: serverTimestamp() });
   });
 
   await createAuditLog({
@@ -153,7 +160,7 @@ export const exportPersonalRealizedGains = async (
     [`Investor: ${user.name}`],
     [],
     [`Generated ${new Date().toLocaleString("en-IN")} · Portfolio Ledger v${__APP_VERSION__}`],
-    ["Gross gains and losses from recorded sales"],
+    ["Realized gains and losses after selling charges"],
     []
   );
 
@@ -169,12 +176,14 @@ export const exportPersonalRealizedGains = async (
     "Demats Applied",
     "Demats Allotted",
     "Issue Price (₹)",
-    "Selling Price (₹)",
+    "Average Sale Price (₹)",
     "Total Blocked (₹)",
-    "Cost of Allotted Shares (₹)",
-    "Total Sale Proceeds (₹)",
-    "Gain / Loss (₹)",
+    "Cost of Shares Sold (₹)",
+    "Gross Sale Proceeds (₹)",
+    "Net Gain / Loss (₹)",
     "Shares Sold",
+    "Selling Charges (₹)",
+    "Net Sale Proceeds (₹)",
   ];
   sheet.getRow(headerRowIndex).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: headerRowIndex }];
@@ -184,18 +193,19 @@ export const exportPersonalRealizedGains = async (
   let totalProceeds = 0;
   let totalProfit = 0;
   let totalSharesSold = 0;
+  let totalCharges = 0;
+  let totalNetProceeds = 0;
 
   ipos.filter(isRealizedPersonalIpo).forEach((ipo) => {
-    const allottedShares = getPersonalIpoAllottedShares(ipo);
-    const costOfAllotted = allottedShares * (ipo.pricePerShare || 0);
-    const saleProceeds = ipo.totalProceeds ?? (allottedShares * (ipo.sellingPricePerShare || 0));
-    const profit = saleProceeds - costOfAllotted;
+    const sale = summarizePersonalIpoSales(getPersonalIpoSales(ipo), ipo.pricePerShare);
 
     totalBlocked += ipo.totalBlockedAmount || 0;
-    totalCostOfAllotted += costOfAllotted;
-    totalProceeds += saleProceeds;
-    totalProfit += profit;
-    totalSharesSold += allottedShares;
+    totalCostOfAllotted += sale.soldCost;
+    totalProceeds += sale.grossProceeds;
+    totalProfit += sale.netProfit;
+    totalSharesSold += sale.sharesSold;
+    totalCharges += sale.charges;
+    totalNetProceeds += sale.netProceeds;
 
     sheet.addRow([
       ipo.ipoName,
@@ -203,12 +213,14 @@ export const exportPersonalRealizedGains = async (
       ipo.applicationsCount,
       ipo.allottedCount,
       ipo.pricePerShare,
-      ipo.sellingPricePerShare,
+      sale.grossProceeds / sale.sharesSold,
       ipo.totalBlockedAmount,
-      costOfAllotted,
-      saleProceeds,
-      profit,
-      allottedShares,
+      sale.soldCost,
+      sale.grossProceeds,
+      sale.netProfit,
+      sale.sharesSold,
+      sale.charges,
+      sale.netProceeds,
     ]);
   });
 
@@ -225,11 +237,13 @@ export const exportPersonalRealizedGains = async (
     totalProceeds,
     totalProfit,
     totalSharesSold,
+    totalCharges,
+    totalNetProceeds,
   ]);
   summaryRow.font = { bold: true };
 
   // Format currency columns
-  [5, 6, 7, 8, 9, 10].forEach((colIdx) => {
+  [5, 6, 7, 8, 9, 10, 12, 13].forEach((colIdx) => {
     sheet.getColumn(colIdx).numFmt = "[$₹-en-IN]#,##0.00;[Red]-[$₹-en-IN]#,##0.00";
     sheet.getColumn(colIdx).width = 22;
   });
