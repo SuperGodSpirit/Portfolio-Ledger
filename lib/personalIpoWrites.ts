@@ -87,15 +87,18 @@ const unique = <T extends { id: string }>(items: T[], label: string) => {
 };
 
 type ParsedRequest =
-  | { operation: "create"; id: string; application: unknown }
+  | { operation: "create"; id: string; viewerId?: string; application: unknown }
   | { operation: "application"; id: string; version: PersonalIpoVersion; application: unknown }
   | { operation: "results"; id: string; version: PersonalIpoVersion; results: unknown };
 
 export function parsePersonalIpoWrite(body: unknown): ParsedRequest {
-  const { operation } = object(body, ["operation", "id", "application", "results", "version"]);
+  const { operation } = object(body, ["operation", "id", "application", "results", "version", "viewerId"]);
   if (operation === "create") {
-    const data = object(body, ["operation", "id", "application"]);
-    return { operation, id: id(data.id), application: data.application };
+    const data = object(body, ["operation", "id", "application", "viewerId"]);
+    return {
+      operation, id: id(data.id), application: data.application,
+      ...(data.viewerId !== undefined && { viewerId: id(data.viewerId) }),
+    };
   }
 
   if (operation !== "application" && operation !== "results") {

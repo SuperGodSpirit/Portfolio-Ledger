@@ -6,7 +6,7 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
+import { doc, onSnapshot, runTransaction, serverTimestamp } from "firebase/firestore";
 import {
   createContext,
   useCallback,
@@ -18,7 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import { auth, db } from "../config/firebase";
-import { getLedgerUser } from "../services/userService";
+import { getLedgerUser, validateDisplayName } from "../services/userService";
 import type { LedgerUser } from "../types/user";
 import { createAuditLog } from "../services/auditService";
 
@@ -29,7 +29,7 @@ type AuthContextValue = {
   error: string | null;
   login: (email: string, password: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
-  completeGoogleRegistration: () => Promise<void>;
+  completeGoogleRegistration: (displayName: string) => Promise<void>;
   register: (name: string, email: string, password: string, termsVersion?: string, privacyVersion?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -127,6 +127,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return unsubscribe;
   }, []);
 
+  const profileUid = ledgerUser?.uid;
+  useEffect(() => {
+    if (!profileUid) return;
+    return onSnapshot(doc(db, "users", profileUid), snapshot => {
+      const name = snapshot.data()?.name;
+      if (typeof name !== "string" || !name.trim()) return;
+      setLedgerUser(current => current?.uid === profileUid && current.name !== name
+        ? { ...current, name }
+        : current);
+    }, () => {});
+  }, [profileUid]);
+
   const login = useCallback(async (email: string, password: string) => {
     setError(null);
     const cred = await signInWithEmailAndPassword(auth, email, password);
@@ -155,13 +167,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const completeGoogleRegistration = useCallback(async () => {
+  const completeGoogleRegistration = useCallback(async (displayName: string) => {
     const user = auth.currentUser;
     if (!user?.providerData.some(provider => provider.providerId === GoogleAuthProvider.PROVIDER_ID)) {
       throw new Error("Sign in with Google again to continue.");
     }
 
-    const name = user.displayName?.trim() || user.email?.split("@")[0] || "Investor";
+    const name = validateDisplayName(displayName);
     await createPendingProfile(user.uid, name);
     const profile = await getLedgerUser(user.uid);
     if (auth.currentUser?.uid === user.uid) setLedgerUser(profile);

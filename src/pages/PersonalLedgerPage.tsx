@@ -1,9 +1,9 @@
-import PersonalLedgerSection from "../components/personal/PersonalLedgerSection";
+import PersonalLedgerPanel from "../components/personal/PersonalLedgerPanel";
 import DashboardLayout from "../layouts/DashboardLayout";
 
 const PersonalLedgerPage = () => (
   <DashboardLayout title="PaisaFolio" subtitle="Personal ledger">
-    <PersonalLedgerSection />
+    <PersonalLedgerPanel />
   </DashboardLayout>
 );
 

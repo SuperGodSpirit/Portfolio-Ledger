@@ -11,7 +11,7 @@ import {
   readPersonalApplication,
 } from "../../lib/personalIpoWrites";
 import type { PersonalIpoRecord, PersonalIpoVersion } from "../../src/types/personal-ipo";
-import { normalizeUserRole } from "../../src/types/user";
+import { isActiveLedgerProfile, normalizeUserRole } from "../../src/types/user";
 
 const reply = (statusCode: number, data: object, headers: Record<string, string> = {}) => ({
   statusCode,
@@ -44,32 +44,52 @@ async function savePersonalIpo(db: Firestore, uid: string, email: string | undef
   await db.runTransaction(async (transaction) => {
     const caller = (await transaction.get(userRef)).data();
     const role = normalizeUserRole(caller?.role);
-    const active = caller?.status === "active" ||
-      ((caller?.status === "" || caller?.status === undefined) && caller?.active === true);
-    if (!active || !role || role === "guest") {
+    if (!isActiveLedgerProfile(caller) || !role || role === "guest") {
       throw new PersonalIpoWriteError("Only active ledger users can save a personal IPO.", 403);
     }
 
     const snapshot = await transaction.get(ipoRef);
     const previous = snapshot.data() as (PersonalIpoRecord & { creationFingerprint?: string }) | undefined;
     const userName = typeof caller?.name === "string" && caller.name.trim() ? caller.name.trim() : "Investor";
+    const ledgerUid = request.operation === "create" ? request.viewerId ?? uid : previous?.userId;
+    if (!ledgerUid) {
+      throw new PersonalIpoWriteError("The personal IPO was not found or is unavailable.", 404);
+    }
+    const delegated = ledgerUid !== uid;
+    const owner = caller?.role === "owner";
+    const manager = caller?.role === "manager";
+    if (delegated && !owner && !manager) {
+      throw new PersonalIpoWriteError("The personal IPO was not found or is unavailable.", 404);
+    }
+    let ledgerName = userName;
+    let ledgerEmail = email;
+    if (delegated && (manager || request.operation === "create")) {
+      const viewer = (await transaction.get(db.collection("users").doc(ledgerUid))).data();
+      if (!isActiveLedgerProfile(viewer) || normalizeUserRole(viewer?.role) !== "viewer") {
+        throw new PersonalIpoWriteError("The viewer’s personal ledger is not available.", 404);
+      }
+      ledgerName = typeof viewer?.name === "string" && viewer.name.trim() ? viewer.name.trim() : "Investor";
+      ledgerEmail = typeof viewer?.email === "string" ? viewer.email : undefined;
+    }
     let description: string;
 
     if (request.operation === "create") {
       const application = readPersonalApplication(request.application);
       const creationFingerprint = createHash("sha256").update(JSON.stringify(application)).digest("hex");
       if (previous) {
-        if (previous.userId === uid && previous.creationFingerprint === creationFingerprint) return;
+        if (previous.userId === ledgerUid && previous.creationFingerprint === creationFingerprint) return;
         throw new PersonalIpoWriteError("This application reference is already in use. Reopen the form before trying again.", 409);
       }
       const fields = preparePersonalApplication(application);
       transaction.create(ipoRef, {
-        ...fields, creationFingerprint, userId: uid, userName, ...(email ? { userEmail: email } : {}),
+        ...fields, creationFingerprint, userId: ledgerUid, userName: ledgerName, ...(ledgerEmail ? { userEmail: ledgerEmail } : {}),
         createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp(),
       });
-      description = `Recorded personal IPO: ${fields.ipoName}`;
+      description = delegated
+        ? `Recorded personal IPO for ${ledgerName}: ${fields.ipoName}`
+        : `Recorded personal IPO: ${fields.ipoName}`;
     } else {
-      if (!previous || (previous.userId !== uid && caller?.role !== "owner")) {
+      if (!previous) {
         throw new PersonalIpoWriteError("The personal IPO was not found or is unavailable.", 404);
       }
       if (!matchesVersion(previous.updatedAt, request.version)) {
@@ -80,11 +100,14 @@ async function savePersonalIpo(db: Firestore, uid: string, email: string | undef
         ? preparePersonalApplication(readPersonalApplication(request.application, current), current)
         : preparePersonalResults(request.results, current);
       transaction.update(ipoRef, { ...fields, updatedAt: FieldValue.serverTimestamp() });
-      description = `Updated personal IPO: ${fields.ipoName} (Status: ${fields.status})`;
+      description = delegated
+        ? `Updated personal IPO for ${previous.userName || "viewer"}: ${fields.ipoName} (Status: ${fields.status})`
+        : `Updated personal IPO: ${fields.ipoName} (Status: ${fields.status})`;
     }
 
     transaction.create(auditRef, {
       eventType: "personal_ipo", entityType: "personal_ipo", entityId: ipoRef.id,
+      ...(delegated && { targetUserUid: ledgerUid }),
       userUid: uid, userName, description, timestamp: FieldValue.serverTimestamp(),
     });
   });

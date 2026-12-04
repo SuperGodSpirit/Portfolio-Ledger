@@ -65,6 +65,6 @@ export type PersonalIpoResultInput = {
 export type PersonalIpoVersion = Pick<Timestamp, "seconds" | "nanoseconds"> | null;
 
 export type PersonalIpoSaveRequest =
-  | { operation: "create"; id: string; application: PersonalIpoApplicationInput }
+  | { operation: "create"; id: string; viewerId?: string; application: PersonalIpoApplicationInput }
   | { operation: "application"; id: string; version: PersonalIpoVersion; application: PersonalIpoApplicationInput }
   | { operation: "results"; id: string; version: PersonalIpoVersion; results: PersonalIpoResultInput };

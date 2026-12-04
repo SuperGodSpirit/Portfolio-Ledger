@@ -39,3 +39,7 @@ export const normalizeUserRole = (role: unknown): UserRole | null => {
   const normalizedRole = role.toLowerCase();
   return isUserRole(normalizedRole) ? normalizedRole : null;
 };
+
+export const isActiveLedgerProfile = (profile?: { status?: unknown; active?: unknown }) =>
+  profile?.status === "active" ||
+  ((profile?.status === "" || profile?.status === undefined) && profile?.active === true);

@@ -1,3 +1,4 @@
+import DisplayNameForm from "../components/auth/DisplayNameForm";
 import Spinner from "../components/ui/Spinner";
 import { Lock, Search, Users, Shield } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -110,6 +111,15 @@ const PendingAccess = () => {
                             An administrator must approve your account. You can refresh this page afterward to open your personal ledger.
                         </p>
                     </div>
+
+                    {ledgerUser && ledgerUser.status !== "deactivated" && (
+                        <details className="rounded border border-ledger-line p-3 text-left">
+                            <summary className="cursor-pointer text-sm font-medium text-ledger-blue">Edit your name</summary>
+                            <div className="mt-3">
+                                <DisplayNameForm key={ledgerUser.uid} uid={ledgerUser.uid} currentName={ledgerUser.name} />
+                            </div>
+                        </details>
+                    )}
 
                     <div className="pt-6 border-t border-ledger-line/50 flex flex-col gap-3">
                         <a

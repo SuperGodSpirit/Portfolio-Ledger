@@ -3,7 +3,7 @@ import { User, Users } from "lucide-react";
 import DashboardShell from "../components/dashboard/DashboardShell";
 import DashboardLayout from "../layouts/DashboardLayout";
 import NotificationPromptCard from "../components/dashboard/NotificationPromptCard";
-import PersonalLedgerSection from "../components/personal/PersonalLedgerSection";
+import PersonalLedgerPanel from "../components/personal/PersonalLedgerPanel";
 
 const ManagerDashboard = () => {
   const [activeTab, setActiveTab] = useState<"groups" | "personal">("groups");
@@ -32,7 +32,7 @@ const ManagerDashboard = () => {
         }`}
       >
         <User className="h-3.5 w-3.5" />
-        My Personal Ledger
+        Personal Ledgers
       </button>
     </div>
   );
@@ -40,14 +40,14 @@ const ManagerDashboard = () => {
   return (
     <DashboardLayout
       title="Portfolio Director"
-      subtitle={activeTab === "groups" ? "Portfolio operations" : "My Personal IPOs & Listing Profits"}
+      subtitle={activeTab === "groups" ? "Portfolio operations" : "Personal IPOs & Listing Profits"}
       headerRight={headerRight}
     >
       <NotificationPromptCard />
       {activeTab === "groups" ? (
         <DashboardShell mode="manager" basePath="/manager" />
       ) : (
-        <PersonalLedgerSection />
+        <PersonalLedgerPanel />
       )}
     </DashboardLayout>
   );

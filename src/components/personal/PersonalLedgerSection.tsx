@@ -35,20 +35,29 @@ const PersonalLedgerSection = ({
 
   const [ipos, setIpos] = useState<PersonalIpoRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [selectedIpoForResult, setSelectedIpoForResult] = useState<PersonalIpoRecord | null>(null);
   const [selectedIpoForEdit, setSelectedIpoForEdit] = useState<PersonalIpoRecord | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const canModify = Boolean(ledgerUser && !readOnly && !loadFailed &&
+    (isSelf || (targetUserId && (ledgerUser.role === "owner" || ledgerUser.role === "manager"))));
+  const recordFor = !isSelf && targetUserId
+    ? { uid: targetUserId, name: formatStealthName(targetUserName || "Viewer") }
+    : undefined;
 
   const fetchPersonalIpos = async () => {
     if (!activeUserId) return;
     try {
       setIsLoading(true);
+      setLoadFailed(false);
       const data = await getPersonalIposForUser(activeUserId);
       setIpos(data);
     } catch (err) {
       console.error("Failed to fetch personal IPOs", err);
+      setIpos([]);
+      setLoadFailed(true);
     } finally {
       setIsLoading(false);
     }
@@ -134,7 +143,7 @@ const PersonalLedgerSection = ({
   };
 
   const handleDelete = async (ipo: PersonalIpoRecord) => {
-    if (!ledgerUser) return;
+    if (!ledgerUser || ipo.userId !== ledgerUser.uid) return;
     if (window.confirm(`Are you sure you want to delete "${ipo.ipoName}"?`)) {
       await deletePersonalIpo(ipo.id, ledgerUser, ipo.ipoName);
       setIpos((prev) => prev.filter((i) => i.id !== ipo.id));
@@ -257,7 +266,7 @@ const PersonalLedgerSection = ({
             </Button>
           )}
 
-          {!readOnly && isSelf && (
+          {canModify && (
             <Button
               type="button"
               onClick={() => setIsApplyModalOpen(true)}
@@ -275,6 +284,11 @@ const PersonalLedgerSection = ({
         <div className="flex justify-center p-12">
           <Spinner label="Loading personal IPOs..." />
         </div>
+      ) : loadFailed ? (
+        <p role="status" className="text-sm text-ledger-amber">
+          Couldn’t load this personal ledger.{" "}
+          <button type="button" className="underline" onClick={() => void fetchPersonalIpos()}>Retry</button>
+        </p>
       ) : filteredIpos.length === 0 ? (
         <div className="rounded-xl border border-dashed border-ledger-line bg-[#0e1318] p-10 text-center">
           <Layers className="h-10 w-10 text-ledger-gray/40 mx-auto mb-3" />
@@ -282,7 +296,7 @@ const PersonalLedgerSection = ({
           <p className="text-xs text-ledger-gray max-w-sm mx-auto mb-4">
             Record your personal Demat applications, track allotment results for each account, and log your listing profits.
           </p>
-          {!readOnly && isSelf && (
+          {canModify && (
             <Button
               type="button"
               onClick={() => setIsApplyModalOpen(true)}
@@ -305,7 +319,7 @@ const PersonalLedgerSection = ({
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4">Allotted Cost</th>
                 <th className="py-3 px-4">Personal Profit</th>
-                {!readOnly && <th className="py-3 px-4 text-right">Actions</th>}
+                {canModify && <th className="py-3 px-4 text-right">Actions</th>}
               </tr>
             </thead>
             <tbody role="rowgroup" className="max-xl:block max-xl:space-y-3 xl:divide-y xl:divide-ledger-line/50">
@@ -383,7 +397,7 @@ const PersonalLedgerSection = ({
                         </span>
                       )}
                     </td>
-                    {!readOnly && (
+                    {canModify && (
                       <td role="cell" className="col-span-2 px-4 py-3.5 text-right max-xl:border-t max-xl:border-ledger-line max-xl:px-0 max-xl:pb-0 max-xl:pt-2">
                         <div className="flex items-center justify-end gap-1.5 max-xl:gap-2">
                           <button
@@ -429,6 +443,7 @@ const PersonalLedgerSection = ({
       <ApplyPersonalIpoModal
         isOpen={isApplyModalOpen || !!selectedIpoForEdit}
         existingIpo={selectedIpoForEdit}
+        recordFor={recordFor}
         onClose={() => {
           setIsApplyModalOpen(false);
           setSelectedIpoForEdit(null);

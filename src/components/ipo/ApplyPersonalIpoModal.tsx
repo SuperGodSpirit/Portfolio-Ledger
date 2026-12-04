@@ -13,6 +13,7 @@ type ApplyPersonalIpoModalProps = {
   onClose: () => void;
   onSuccess?: () => void;
   existingIpo?: PersonalIpoRecord | null;
+  recordFor?: { uid: string; name: string };
   prefill?: {
     ipoName?: string;
     lotSize?: number;
@@ -28,6 +29,7 @@ const ApplyPersonalIpoModal = ({
   onClose,
   onSuccess,
   existingIpo,
+  recordFor,
   prefill,
 }: ApplyPersonalIpoModalProps) => {
   const { ledgerUser } = useAuth();
@@ -139,6 +141,8 @@ const ApplyPersonalIpoModal = ({
         await savePersonalIpo({
           operation: "create",
           id: createId.current,
+          ...(recordFor && { viewerId: recordFor.uid }),
+          ...(recordFor && { viewerId: recordFor.uid }),
           application: {
             ...application,
             ...(listing?.marketIpoId ? { marketIpoId: listing.marketIpoId } : {}),
@@ -160,6 +164,7 @@ const ApplyPersonalIpoModal = ({
     <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"}
       isOpen={isOpen} onClose={() => { if (!saving.current) onClose(); }} closeDisabled={isSubmitting} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
+        {recordFor && <p className="text-sm text-ledger-gray">Viewer’s ledger <strong className="text-white">{recordFor.name}</strong></p>}
         <IpoNamePicker value={ipoName}
           onChange={(name) => { setIpoName(name); setListing(null); }}
           onSelect={existingIpo ? undefined : (ipo) => {

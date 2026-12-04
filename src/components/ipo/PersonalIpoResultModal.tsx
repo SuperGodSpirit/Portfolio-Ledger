@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useStealth } from "../../context/StealthContext";
 import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
 import type { DematAllotmentStatus, DematApplicationDetail, PersonalIpoRecord, PersonalIpoSale } from "../../types/personal-ipo";
 import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, isSaleBeforeAllotment, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
@@ -22,6 +23,7 @@ const isPaiseAmount = (amount: number) => {
 };
 const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const { ledgerUser } = useAuth();
+  const { formatStealthName } = useStealth();
   const sharesFieldId = useId();
   const [applications, setApplications] = useState<DematApplicationDetail[]>([]);
   const [sales, setSales] = useState<PersonalIpoSale[]>([]);
@@ -153,6 +155,9 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
     <Modal title={`Update Results: ${ipo.ipoName}`} isOpen={isOpen} onClose={requestClose}
       closeDisabled={isSubmitting} maxWidth="max-w-2xl">
       <form className="space-y-5" aria-busy={isSubmitting} onSubmit={handleSubmit}>
+        {ipo.userId !== ledgerUser?.uid && (
+          <p className="text-sm text-ledger-gray">Viewer’s ledger <strong className="text-white">{formatStealthName(ipo.userName)}</strong></p>
+        )}
         <fieldset disabled={isSubmitting} aria-label="Allotment by demat account"
           className="min-w-0 space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
           <h3 className="text-sm font-semibold text-white">Allotment by demat account</h3>

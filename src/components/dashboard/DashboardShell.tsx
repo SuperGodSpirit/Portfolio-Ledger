@@ -934,6 +934,13 @@ const DashboardShell = ({
       >
         {selectedMember && (
           <div className="pt-2">
+            {selectedMember.userId !== ledgerUser?.uid && (
+              <Link to={`${basePath}/personal?viewer=${encodeURIComponent(selectedMember.userId)}`}
+                onClick={() => setSelectedMember(null)}
+                className="mb-4 inline-flex text-sm text-ledger-blue underline">
+                Manage viewer ledger
+              </Link>
+            )}
             <PersonalLedgerSection
               targetUserId={selectedMember.userId}
               targetUserName={selectedMember.userName}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import DisplayNameForm from "../components/auth/DisplayNameForm";
 import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
 import { useInAppNotifications } from "../hooks/useInAppNotifications";
@@ -57,6 +58,15 @@ const SettingsPage = () => {
           <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
           <p className="mt-2 text-sm text-gray-600">Manage your account and application preferences.</p>
         </div>
+
+        {ledgerUser && (
+          <section className="space-y-4 rounded-xl border border-ledger-line bg-ledger-panel p-5 sm:p-6">
+            <h2 className="text-xl font-semibold text-white">Profile</h2>
+            <div className="max-w-md">
+              <DisplayNameForm key={ledgerUser.uid} uid={ledgerUser.uid} currentName={ledgerUser.name} />
+            </div>
+          </section>
+        )}
 
         <div className="phone-settings bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-6 border-b border-gray-100">

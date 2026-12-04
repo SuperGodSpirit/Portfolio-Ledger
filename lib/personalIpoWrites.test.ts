@@ -15,6 +15,19 @@ const application = {
     { id: "second", label: "Joint Demat", appliedLots: 1 },
   ],
 };
+
+test("accepts a viewer ID only when creating an application", () => {
+  assert.deepEqual(
+    parsePersonalIpoWrite({ operation: "create", id: "record", viewerId: "active-viewer", application }),
+    { operation: "create", id: "record", viewerId: "active-viewer", application },
+  );
+  assert.throws(() => parsePersonalIpoWrite({
+    operation: "application", id: "record", viewerId: "another-viewer", version: null, application,
+  }), /unsupported fields/);
+  assert.throws(() => parsePersonalIpoWrite({
+    operation: "create", id: "record", viewerId: "users/active-viewer", application,
+  }), /Invalid.*ID/);
+});
 const previous: PersonalIpoRecord = {
   ...preparePersonalApplication(readPersonalApplication(application)),
   id: "canopy", userId: "applicant", userName: "Applicant", createdAt: null, updatedAt: null,

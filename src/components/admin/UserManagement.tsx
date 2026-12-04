@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { collection, getDocs, doc, updateDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "../../config/firebase";
-import type { LedgerUser } from "../../types/user";
+import { normalizeUserRole, type LedgerUser } from "../../types/user";
 import type { Portfolio } from "../../types/portfolio";
 import { notificationSender } from "../../services/notificationSender";
 import { getPortfolios } from "../../services/portfolioService";
 import { getAssignedPortfolioIds } from "../../services/userService";
+import DisplayNameForm from "../auth/DisplayNameForm";
+import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 import { ShieldAlert, UserX, CheckCircle, Clock } from "lucide-react";
 
@@ -14,6 +16,7 @@ const UserManagement = () => {
     const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
     const [loading, setLoading] = useState(true);
     const [showDeactivated, setShowDeactivated] = useState(false);
+    const [nameTarget, setNameTarget] = useState<LedgerUser | null>(null);
 
     const fetchData = async () => {
         setLoading(true);
@@ -96,6 +99,21 @@ const UserManagement = () => {
         return <span className="flex items-center text-xs text-red-400 bg-red-500/10 px-2 py-1 rounded"><UserX className="w-3 h-3 mr-1"/> Deactivated</span>;
     };
 
+    const editNameButton = (user: LedgerUser) => {
+        const role = normalizeUserRole(user.role);
+        if (role !== "viewer" && role !== "guest") return null;
+        return (
+            <button
+                type="button"
+                onClick={() => setNameTarget(user)}
+                className="mt-1 block min-h-9 text-left text-xs text-ledger-blue hover:underline"
+                aria-label={`Edit name for ${user.name}`}
+            >
+                Edit name
+            </button>
+        );
+    };
+
     if (loading) return <Spinner label="Loading users..." />;
 
     const filteredUsers = showDeactivated ? users : users.filter(u => u.status !== "deactivated");
@@ -129,7 +147,10 @@ const UserManagement = () => {
                     <tbody>
                         {filteredUsers.map(user => (
                             <tr key={user.uid} className="border-b border-ledger-line last:border-0 hover:bg-[#151a20]/50 transition-colors">
-                                <td className="px-4 py-3 font-medium text-white">{user.name}</td>
+                                <td className="px-4 py-3 font-medium text-white">
+                                    <span className="break-words">{user.name}</span>
+                                    {editNameButton(user)}
+                                </td>
                                 <td className="px-4 py-3"><StatusBadge status={user.status} /></td>
                                 <td className="px-4 py-3 text-[#9aa6b5] capitalize">{user.role}</td>
                                 <td className="px-4 py-3">
@@ -193,8 +214,9 @@ const UserManagement = () => {
                 {filteredUsers.map(user => (
                     <div key={user.uid} className="bg-[#151a20] border border-ledger-line rounded-lg p-4 space-y-4">
                         <div className="flex justify-between items-start">
-                            <div>
-                                <h4 className="text-white font-medium">{user.name}</h4>
+                            <div className="min-w-0">
+                                <h4 className="break-words text-white font-medium">{user.name}</h4>
+                                {editNameButton(user)}
                                 <p className="text-[#9aa6b5] text-xs capitalize mt-0.5">{user.role}</p>
                             </div>
                             <StatusBadge status={user.status} />
@@ -255,6 +277,19 @@ const UserManagement = () => {
                     </div>
                 ))}
             </div>
+            {nameTarget && (
+                <Modal title="Edit member name" isOpen onClose={() => setNameTarget(null)}>
+                    <DisplayNameForm
+                        key={nameTarget.uid}
+                        uid={nameTarget.uid}
+                        currentName={nameTarget.name}
+                        onSaved={name => {
+                            setUsers(current => current.map(user => user.uid === nameTarget.uid ? { ...user, name } : user));
+                            setNameTarget(current => current?.uid === nameTarget.uid ? null : current);
+                        }}
+                    />
+                </Modal>
+            )}
         </div>
     );
 };

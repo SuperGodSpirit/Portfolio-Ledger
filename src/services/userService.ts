@@ -1,6 +1,6 @@
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
+import { isActiveLedgerProfile, normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
 
 type UserDocumentData = {
   name?: unknown;
@@ -19,6 +19,23 @@ type UserDocumentData = {
   notifications?: Partial<NotificationPreferences>;
 };
 
+export const DISPLAY_NAME_MAX_LENGTH = 80;
+
+export const validateDisplayName = (value: string): string => {
+  const name = value.trim();
+  if (!name || name.length > DISPLAY_NAME_MAX_LENGTH || /[\r\n]/.test(name)) {
+    throw new Error("Enter a display name of up to 80 characters.");
+  }
+
+  return name;
+};
+
+export const updateDisplayName = async (uid: string, value: string): Promise<string> => {
+  const name = validateDisplayName(value);
+  await updateDoc(doc(db, "users", uid), { name, updatedAt: serverTimestamp() });
+  return name;
+};
+
 export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   if (Array.isArray(data.portfolios)) {
     return data.portfolios.filter((id): id is string => typeof id === "string");
@@ -28,6 +45,17 @@ export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   if (data.portfolioAlpha === true || data.PortfolioAlpha === true) portfolios.push("portfolioAlpha");
   if (data.portfolioBeta === true || data.PortfolioBeta === true) portfolios.push("portfolioBeta");
   return portfolios;
+};
+
+export const getActivePersonalLedgerViewers = async (): Promise<Pick<LedgerUser, "uid" | "name">[]> => {
+  const snapshot = await getDocs(collection(db, "users"));
+  return snapshot.docs.flatMap((profile) => {
+    const data = profile.data();
+    const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
+    return normalizeUserRole(data.role) === "viewer" && isActiveLedgerProfile(data)
+      ? [{ uid: profile.id, name }]
+      : [];
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
 };
 
 export const getLedgerUser = async (uid: string): Promise<LedgerUser | null> => {

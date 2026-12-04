@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext";
 import { useLoading } from "../context/LoadingContext";
 import { usePhoneLayout } from "../hooks/usePhoneLayout";
 import AuthLayout from "../layouts/AuthLayout";
+import { DISPLAY_NAME_MAX_LENGTH } from "../services/userService";
 
 const googleSignInErrors: Record<string, string> = {
   "auth/account-exists-with-different-credential": "An account already uses this email. Sign in with your original method.",
@@ -32,6 +33,7 @@ const LoginPage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isGoogleBusy, setIsGoogleBusy] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [displayName, setDisplayName] = useState("");
   const needsGoogleRegistration = !isLoading && !error && !ledgerUser
     && firebaseUser?.providerData.some(provider => provider.providerId === "google.com");
 
@@ -66,6 +68,7 @@ const LoginPage = () => {
     setFormError(null);
     setResetMessage(null);
     setTermsAccepted(false);
+    setDisplayName("");
     setIsGoogleBusy(true);
 
     try {
@@ -83,12 +86,12 @@ const LoginPage = () => {
 
   const handleGoogleRegistration = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!termsAccepted) return;
+    if (!termsAccepted || !displayName.trim()) return;
 
     setFormError(null);
     setIsGoogleBusy(true);
     try {
-      await completeGoogleRegistration();
+      await completeGoogleRegistration(displayName);
     } catch {
       setFormError("Couldn’t request access. Please try again.");
     } finally {
@@ -154,6 +157,18 @@ const LoginPage = () => {
           <p className="break-words text-sm text-ledger-label">
             Signed in with Google as {firebaseUser?.email}. An administrator must approve your access.
           </p>
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-ledger-label">Display name</span>
+            <input
+              className="h-12 w-full rounded border border-ledger-line bg-ledger-input px-4 text-white outline-none transition focus:border-ledger-green"
+              type="text"
+              autoComplete="name"
+              value={displayName}
+              onChange={event => setDisplayName(event.target.value)}
+              maxLength={DISPLAY_NAME_MAX_LENGTH}
+              required
+            />
+          </label>
           <label className="flex items-start gap-3 text-sm text-ledger-label">
             <input
               className="mt-0.5 h-4 w-4 shrink-0 accent-ledger-green"
@@ -170,7 +185,7 @@ const LoginPage = () => {
             </span>
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Button type="submit" disabled={!termsAccepted || isGoogleBusy}>Request access</Button>
+            <Button type="submit" disabled={!termsAccepted || !displayName.trim() || isGoogleBusy}>Request access</Button>
             <Button type="button" variant="secondary" disabled={isGoogleBusy} onClick={cancelGoogleRegistration}>
               Cancel
             </Button>
