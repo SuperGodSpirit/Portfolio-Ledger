@@ -7,6 +7,7 @@ import { useInAppNotifications } from "../hooks/useInAppNotifications";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { getPersonalIposForUser } from "../services/personalIpoService";
 import type { PersonalIpoRecord } from "../types/personal-ipo";
+import { getPersonalIpoPendingAmount } from "../utils/personalIpoCalculations";
 
 const ApplicationSheet = lazy(() => import("../components/ipo/ApplyPersonalIpoModal"));
 const ResultsSheet = lazy(() => import("../components/ipo/PersonalIpoResultModal"));
@@ -46,9 +47,7 @@ const PhoneHome = () => {
   const upcoming = applied
     .sort((a, b) => (a.allotmentDate || "9999").localeCompare(b.allotmentDate || "9999"))
     .slice(0, 3);
-  const blocked = records?.reduce((total, ipo) => {
-    return total + (ipo.status === "applied" || ipo.status === "allotted" ? ipo.totalBlockedAmount : 0);
-  }, 0) ?? 0;
+  const blocked = records?.reduce((total, ipo) => total + getPersonalIpoPendingAmount(ipo), 0) ?? 0;
   const profit = records?.reduce((total, ipo) => total + ipo.netProfit, 0) ?? 0;
   const firstName = ledgerUser?.name.trim().split(/\s+/)[0];
   const greeting = firstName && !isStealthMode ? `Hi, ${firstName}` : "Your ledger";
@@ -60,7 +59,7 @@ const PhoneHome = () => {
         <h1>{greeting}</h1>
 
         <section className="phone-balance" aria-label="Personal IPO balances" aria-busy={!records && !loadFailed}>
-          <p>Personal listing profit</p>
+          <p>Personal realized profit</p>
           <strong data-negative={!isStealthMode && profit < 0}>
             {records ? formatStealthMoney(money.format(profit)) : "—"}
           </strong>

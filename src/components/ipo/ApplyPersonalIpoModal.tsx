@@ -1,20 +1,23 @@
-import { useState, useEffect, useId, FormEvent } from "react";
+import { useState, useEffect, useId, type FormEvent } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
-import { createPersonalIpo } from "../../services/personalIpoService";
-import type { PersonalIpoFormValues, DematApplicationDetail } from "../../types/personal-ipo";
+import { createPersonalIpo, updatePersonalIpo } from "../../services/personalIpoService";
+import type { PersonalIpoFormValues, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
+import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, getPersonalIpoStatus, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
 import { Plus, Trash2, Wallet, Layers } from "lucide-react";
 
 type ApplyPersonalIpoModalProps = {
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
+  existingIpo?: PersonalIpoRecord | null;
   prefill?: {
     ipoName?: string;
     lotSize?: number;
     pricePerShare?: number;
     allotmentDate?: string;
+    listingDate?: string;
     marketIpoId?: string;
   };
 };
@@ -23,33 +26,37 @@ const ApplyPersonalIpoModal = ({
   isOpen,
   onClose,
   onSuccess,
+  existingIpo,
   prefill,
 }: ApplyPersonalIpoModalProps) => {
   const { ledgerUser, firebaseUser } = useAuth();
   const fieldId = useId();
   const [ipoName, setIpoName] = useState("");
   const [category, setCategory] = useState<"retail" | "shni" | "bhni" | "other">("retail");
-  const [lotSize, setLotSize] = useState<number>(1);
+  const [lotSize, setLotSize] = useState("");
   const [pricePerShare, setPricePerShare] = useState<number>(0);
   const [allotmentDate, setAllotmentDate] = useState("");
   const [applications, setApplications] = useState<DematApplicationDetail[]>([
-    { id: "demat-1", label: "Demat 1 (Self)", isAllotted: false },
+    { id: "demat-1", label: "Demat 1 (Self)", isAllotted: false, result: "pending", appliedLots: 1 },
   ]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) {
-      setIpoName(prefill?.ipoName || "");
-      setLotSize(prefill?.lotSize || 1);
-      setPricePerShare(prefill?.pricePerShare || 0);
-      setAllotmentDate(prefill?.allotmentDate || "");
-      setApplications([{ id: "demat-1", label: "Demat 1 (Self)", isAllotted: false }]);
-      setCategory("retail");
+      const knownLotSize = existingIpo?.lotSize ?? prefill?.lotSize;
+      setIpoName(existingIpo?.ipoName ?? prefill?.ipoName ?? "");
+      setLotSize(knownLotSize ? String(knownLotSize) : "");
+      setPricePerShare(existingIpo?.pricePerShare ?? prefill?.pricePerShare ?? 0);
+      setAllotmentDate(existingIpo?.allotmentDate ?? prefill?.allotmentDate ?? "");
+      setApplications(existingIpo ? getDematApplications(existingIpo) : [
+        { id: "demat-1", label: "Demat 1 (Self)", isAllotted: false, result: "pending", appliedLots: 1 },
+      ]);
+      setCategory(existingIpo?.category ?? "retail");
       setError(null);
       setIsSubmitting(false);
     }
-  }, [isOpen, prefill]);
+  }, [isOpen, prefill, existingIpo]);
 
   if (!isOpen) return null;
 
@@ -57,7 +64,7 @@ const ApplyPersonalIpoModal = ({
     const nextIdx = applications.length + 1;
     setApplications([
       ...applications,
-      { id: `demat-${Date.now()}`, label: `Demat ${nextIdx}`, isAllotted: false },
+      { id: crypto.randomUUID(), label: `Demat ${nextIdx}`, isAllotted: false, result: "pending", appliedLots: 1 },
     ]);
   };
 
@@ -66,18 +73,18 @@ const ApplyPersonalIpoModal = ({
     setApplications(applications.filter((_, i) => i !== index));
   };
 
-  const handleLabelChange = (index: number, newLabel: string) => {
-    const next = [...applications];
-    next[index].label = newLabel;
-    setApplications(next);
+  const updateApplication = (index: number, changes: Partial<DematApplicationDetail>) => {
+    setApplications((current) => current.map((application, i) => i === index ? { ...application, ...changes } : application));
   };
 
-  const amountPerApplication = lotSize * pricePerShare;
-  const totalBlockedAmount = amountPerApplication * applications.length;
+  const sharesPerLot = Number(lotSize);
+  const amountPerApplication = sharesPerLot * pricePerShare;
+  const totalBlockedAmount = amountPerApplication * applications.reduce((total, app) => total + (app.appliedLots ?? 1), 0);
+  const recordedSales = existingIpo ? getPersonalIpoSales(existingIpo) : [];
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!ledgerUser) return;
+    if (!ledgerUser || isSubmitting) return;
     if (!ipoName.trim()) {
       setError("Please enter the IPO name.");
       return;
@@ -86,32 +93,59 @@ const ApplyPersonalIpoModal = ({
       setError("Please enter a valid price per share.");
       return;
     }
+    if (!Number.isInteger(sharesPerLot) || sharesPerLot < 1 ||
+      applications.some((app) => !Number.isInteger(app.appliedLots) || (app.appliedLots ?? 0) < Math.max(1, app.allottedLots ?? 0))) {
+      setError("Enter whole numbers for shares per lot and lots applied. Applied lots must cover each recorded allotment.");
+      return;
+    }
+    const wouldExceedAllotment = applications.some((app) => {
+      const soldShares = recordedSales.filter((sale) => sale.dematId === app.id).reduce((total, sale) => total + sale.shares, 0);
+      return soldShares > getDematAllottedShares(app, sharesPerLot);
+    });
+    if (wouldExceedAllotment) {
+      setError("This change would leave fewer allotted shares than already sold. Correct the sale in Results first.");
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
 
     try {
       const userEmail = ledgerUser.email || firebaseUser?.email;
-      const values: PersonalIpoFormValues = {
-        userId: ledgerUser.uid,
-        userName: ledgerUser.name,
-        ...(userEmail ? { userEmail } : {}),
+      const summary = summarizePersonalIpoSales(recordedSales, pricePerShare);
+      const applicationValues = {
         ipoName: ipoName.trim(),
-        ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
         category,
         applicationsCount: applications.length,
         applications,
-        lotSize,
+        lotSize: sharesPerLot,
         pricePerShare,
         amountPerApplication,
         totalBlockedAmount,
         allotmentDate,
-        status: "applied",
-        allottedCount: 0,
-        netProfit: 0,
+        status: getPersonalIpoStatus(applications, sharesPerLot, summary.sharesSold),
+        allottedCount: applications.filter((app) => app.isAllotted).length,
+        netProfit: summary.netProfit,
       };
 
-      await createPersonalIpo(values, ledgerUser);
+      if (existingIpo) {
+        await updatePersonalIpo(existingIpo.id, {
+          ...applicationValues,
+          sales: recordedSales,
+          totalProceeds: recordedSales.length ? summary.grossProceeds : null,
+          sellingPricePerShare: null,
+        }, ledgerUser, existingIpo.updatedAt);
+      } else {
+        const values: PersonalIpoFormValues = {
+          ...applicationValues,
+          userId: ledgerUser.uid,
+          userName: ledgerUser.name,
+          ...(userEmail ? { userEmail } : {}),
+          ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
+          ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
+        };
+        await createPersonalIpo(values, ledgerUser);
+      }
       onSuccess?.();
       onClose();
     } catch (err: any) {
@@ -122,7 +156,7 @@ const ApplyPersonalIpoModal = ({
   };
 
   return (
-    <Modal title="Record Personal IPO Application" isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl">
+    <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"} isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
         <div>
           <label htmlFor={`${fieldId}-name`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
@@ -150,7 +184,7 @@ const ApplyPersonalIpoModal = ({
               onChange={(e) => setCategory(e.target.value as any)}
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary"
             >
-              <option value="retail">Retail (1 Lot)</option>
+              <option value="retail">Retail</option>
               <option value="shni">sHNI (Small HNI)</option>
               <option value="bhni">bHNI (Big HNI)</option>
               <option value="other">Other / Shareholder</option>
@@ -183,9 +217,9 @@ const ApplyPersonalIpoModal = ({
               inputMode="numeric"
               min="1"
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
-              placeholder="e.g. 30"
-              value={lotSize || ""}
-              onChange={(e) => setLotSize(parseInt(e.target.value, 10) || 1)}
+              placeholder="1"
+              value={lotSize}
+              onChange={(e) => setLotSize(e.target.value)}
               required
             />
           </div>
@@ -236,13 +270,21 @@ const ApplyPersonalIpoModal = ({
                 </span>
                 <input
                   type="text"
-                  aria-label={`Demat account ${idx + 1} name`}
                   value={app.label}
-                  onChange={(e) => handleLabelChange(idx, e.target.value)}
+                  onChange={(e) => updateApplication(idx, { label: e.target.value })}
+                  aria-label={`Demat account ${idx + 1} name`}
                   placeholder={`Demat #${idx + 1} Nickname`}
                   className="max-xl:min-w-0 flex-1 h-9 rounded border border-ledger-line bg-[#151a20] px-3 text-xs text-white outline-none focus:border-ledger-primary"
                 />
-                {applications.length > 1 && (
+                <label className="w-20 shrink-0 text-xs text-ledger-gray">
+                  Lots applied
+                  <input type="number" inputMode="numeric" min={Math.max(1, app.allottedLots ?? 0)} step="1" required
+                    value={app.appliedLots || ""}
+                    onChange={(e) => updateApplication(idx, { appliedLots: Number(e.target.value) })}
+                    aria-label={`Lots applied for ${app.label}`}
+                    className="mt-1 w-full rounded border border-ledger-line bg-[#151a20] px-2 py-1.5 font-mono text-white" />
+                </label>
+                {applications.length > 1 && app.result === "pending" && (
                   <button
                     type="button"
                     onClick={() => handleRemoveDemat(idx)}
@@ -260,7 +302,7 @@ const ApplyPersonalIpoModal = ({
         {/* Financial Summary Preview */}
         <div className="rounded-xl border border-white/5 bg-black/30 p-4 flex flex-col gap-2">
           <div className="flex items-center justify-between text-xs text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
-            <span>Amount per Application:</span>
+            <span>Amount per lot</span>
             <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">
               ₹{amountPerApplication.toLocaleString("en-IN")}
             </span>
@@ -287,7 +329,7 @@ const ApplyPersonalIpoModal = ({
             Cancel
           </Button>
           <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? "Recording..." : "Record Application"}
+            {isSubmitting ? "Saving…" : existingIpo ? "Save Application" : "Record Application"}
           </Button>
         </div>
       </form>

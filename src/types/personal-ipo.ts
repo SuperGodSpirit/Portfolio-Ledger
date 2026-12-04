@@ -2,11 +2,24 @@ import type { Timestamp } from "firebase/firestore";
 
 type PersonalIpoStatus = "applied" | "allotted" | "not_allotted" | "closed";
 
+export type DematAllotmentStatus = "pending" | "allotted" | "not_allotted";
+
 export type DematApplicationDetail = {
   id: string; // e.g. "demat-1"
   label: string; // e.g. "Self", "Spouse", "Father"
   isAllotted: boolean;
+  result?: DematAllotmentStatus;
+  appliedLots?: number;
   allottedLots?: number;
+};
+
+export type PersonalIpoSale = {
+  id: string;
+  dematId: string;
+  date: string;
+  shares: number;
+  pricePerShare: number;
+  charges: number;
 };
 
 export type PersonalIpoRecord = {
@@ -29,6 +42,7 @@ export type PersonalIpoRecord = {
   allottedCount: number; // e.g. 1 out of 3
   sellingPricePerShare?: number | null;
   totalProceeds?: number | null;
+  sales?: PersonalIpoSale[];
   netProfit: number;
   notes?: string;
   createdAt: Timestamp | null;
