@@ -175,6 +175,22 @@
 
   .phone-balance > strong[data-negative="true"] { color: var(--phone-loss); }
 
+  .phone-profit-breakdown {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--phone-muted);
+    font-size: 13px;
+  }
+
+  .phone-profit-breakdown b {
+    margin-inline-start: 4px;
+    color: var(--phone-text);
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
   .phone-balance-meta {
     display: flex;
     flex-wrap: wrap;
@@ -366,6 +382,57 @@
   .phone-menu-link[aria-current="page"] { background: var(--phone-raised); color: var(--phone-accent); }
   .phone-menu-link > svg { flex-shrink: 0; color: var(--phone-muted); }
   .phone-menu-link > span:first-of-type { flex: 1; }
+  .phone-inbox-preview .phone-menu-link[aria-expanded="true"] {
+    background: var(--phone-selected);
+    color: var(--phone-accent);
+  }
+
+  .phone-inbox-preview small { color: var(--phone-muted); font-size: 11px; }
+  .phone-inbox-preview-content { padding: 4px 10px 8px; font-size: 13px; }
+  .phone-inbox-preview-content > p { padding-block: 8px; }
+  .phone-inbox-preview-content li {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--phone-line);
+    padding-block: 8px;
+  }
+  .phone-inbox-preview-content li small { white-space: nowrap; }
+  .phone-inbox-preview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 12px;
+    color: var(--phone-accent);
+  }
+  .phone-inbox-preview-actions > * { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; }
+
+  .phone-member-directory { padding: 14px; }
+  .phone-member-directory-heading { display: grid; gap: 4px; }
+  .phone-member-directory-heading h4 { line-height: 1.4; }
+  .phone-member-directory-heading h4 svg { flex-shrink: 0; }
+  .phone-member-directory-table { overflow: visible; }
+  .phone-member-directory-table :is(table, tbody) { display: block; }
+  .phone-member-directory-table tbody { display: grid; gap: 10px; }
+  .phone-member-directory-table .phone-member-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 10px 8px;
+    margin: 0;
+    border: 1px solid var(--phone-line);
+    border-radius: 14px;
+    padding: 12px;
+    background: var(--phone-panel);
+    overflow-wrap: normal;
+  }
+  .phone-member-row > td { min-width: 0; padding: 0; }
+  .phone-member-name { grid-column: 1 / -1; overflow-wrap: anywhere; }
+  .phone-member-field { color: var(--phone-muted); font: 11px/1.35 Outfit, sans-serif; }
+  .phone-member-profit { grid-column: span 2; }
+  .phone-member-row .phone-member-inspect button { min-height: 44px; white-space: nowrap; }
+
   .phone-switch { width: 31px; height: 18px; padding: 3px; border-radius: 99px; background: var(--phone-line); }
   .phone-switch::after { content: ""; display: block; width: 12px; height: 12px; border-radius: 50%; background: var(--phone-text); }
   .phone-menu-link[aria-pressed="true"] .phone-switch { background: var(--phone-action-hover); }

@@ -697,8 +697,8 @@ const DashboardShell = ({
 
         {/* ALL MEMBERS' PERSONAL LEDGERS DIRECTORY (Owner Super-View) */}
         {isOwner && viewPerspective !== "groups" && (
-          <div className={solidCardClass}>
-            <div className="flex items-center justify-between mb-4">
+          <div className={`${solidCardClass} phone-member-directory`}>
+            <div className="phone-member-directory-heading flex items-center justify-between mb-4">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-ledger-gray flex items-center gap-2">
                 <UserCheck className="h-4 w-4 text-ledger-primary" />
                 All Members' Personal Ledgers Directory
@@ -718,9 +718,9 @@ const DashboardShell = ({
                 No members have recorded personal IPO applications yet.
               </p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-[#151a20] text-ledger-gray uppercase font-semibold">
+              <div className="phone-member-directory-table overflow-x-auto">
+                <table aria-label="Members’ personal ledgers" role="table" className="w-full text-left text-xs">
+                  <thead className="bg-[#151a20] text-ledger-gray uppercase font-semibold max-sm:sr-only">
                     <tr>
                       <th className="py-2.5 px-3">Member</th>
                       <th className="py-2.5 px-3">IPOs Applied</th>
@@ -730,7 +730,7 @@ const DashboardShell = ({
                       <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/5">
+                  <tbody role="rowgroup" className="divide-y divide-white/5">
                     {ownerPersonalMetrics.memberSoloDirectory.map((m, idx) => {
                       const isOwnerUser = m.userId === ledgerUser?.uid;
                       const displayName = isOwnerUser
@@ -740,29 +740,36 @@ const DashboardShell = ({
                         m.demats > 0 ? Math.round((m.allottedDemats / m.demats) * 100) : 0;
 
                       return (
-                        <tr key={m.userId} className="hover:bg-white/[0.02] transition">
-                          <td className="py-3 px-3 font-medium text-white flex items-center gap-2">
-                            <span className="h-6 w-6 rounded-full bg-white/5 text-ledger-primary flex items-center justify-center font-mono text-[10px] font-bold">
+                        <tr key={m.userId} role="row" className="phone-member-row hover:bg-white/[0.02] transition">
+                          <td role="cell" className="phone-member-name py-3 px-3 font-medium text-white flex items-center gap-2">
+                            <span className="h-6 w-6 shrink-0 rounded-full bg-white/5 text-ledger-primary flex items-center justify-center font-mono text-[10px] font-bold">
                               {idx + 1}
                             </span>
-                            {displayName}
+                            <span className="min-w-0">{displayName}</span>
                           </td>
-                          <td className="py-3 px-3 font-mono text-ledger-gray">{m.count}</td>
-                          <td className="py-3 px-3 font-mono text-ledger-gray">{m.demats}</td>
-                          <td className="py-3 px-3 font-mono text-white">
+                          <td role="cell" className="py-3 px-3 font-mono text-ledger-gray">
+                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">IPOs applied</span>{m.count}
+                          </td>
+                          <td role="cell" className="py-3 px-3 font-mono text-ledger-gray">
+                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">Demats used</span>{m.demats}
+                          </td>
+                          <td role="cell" className="py-3 px-3 font-mono text-white">
+                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">Allotment rate</span>
                             {rate}% ({m.allottedDemats}/{m.demats})
                           </td>
                           <td
-                            className={`py-3 px-3 font-mono font-semibold max-xl:whitespace-nowrap ${getPLColorClass(
+                            role="cell"
+                            className={`phone-member-profit py-3 px-3 font-mono font-semibold max-xl:whitespace-nowrap ${getPLColorClass(
                               m.profit
                             )}`}
                           >
-                            {formatPL(m.profit)}
+                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">Personal profit</span>{formatPL(m.profit)}
                           </td>
-                          <td className="py-3 px-3 text-right">
+                          <td role="cell" className="phone-member-inspect py-3 px-3 text-right">
                             <Button
                               type="button"
                               variant="secondary"
+                              aria-label={`Inspect ${displayName}`}
                               onClick={() =>
                                 setSelectedMember({ userId: m.userId, userName: displayName })
                               }

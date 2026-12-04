@@ -6,8 +6,10 @@ import { useStealth } from "../context/StealthContext";
 import { useInAppNotifications } from "../hooks/useInAppNotifications";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { getPersonalIposForUser } from "../services/personalIpoService";
+import { filterIposForUser, getIpos } from "../services/ipoService";
 import type { PersonalIpoRecord } from "../types/personal-ipo";
 import { getPersonalIpoPendingAmount } from "../utils/personalIpoCalculations";
+import { getRealizedGroupProfitForMember } from "../utils/calculationEngine";
 
 const ApplicationSheet = lazy(() => import("../components/ipo/ApplyPersonalIpoModal"));
 const ResultsSheet = lazy(() => import("../components/ipo/PersonalIpoResultModal"));
@@ -25,6 +27,9 @@ const PhoneHome = () => {
   const { notifications, unreadCount, isLoading: isInboxLoading, loadError: inboxError } = useInAppNotifications();
   const [records, setRecords] = useState<PersonalIpoRecord[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [groupProfit, setGroupProfit] = useState<number | null>(null);
+  const [groupLoadFailed, setGroupLoadFailed] = useState(false);
+  const [groupRefresh, setGroupRefresh] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [showApplication, setShowApplication] = useState(false);
   const [selectedIpo, setSelectedIpo] = useState<PersonalIpoRecord | null>(null);
@@ -43,12 +48,27 @@ const PhoneHome = () => {
     return () => { isCurrent = false; };
   }, [uid, refresh]);
 
+  useEffect(() => {
+    if (!ledgerUser) return;
+    let isCurrent = true;
+    setGroupLoadFailed(false);
+    void getIpos(ledgerUser).then(
+      (ipos) => {
+        if (isCurrent) setGroupProfit(getRealizedGroupProfitForMember(filterIposForUser(ipos, ledgerUser), ledgerUser));
+      },
+      () => { if (isCurrent) setGroupLoadFailed(true); },
+    );
+    return () => { isCurrent = false; };
+  }, [ledgerUser, groupRefresh]);
+
   const applied = records?.filter((ipo) => ipo.status === "applied") ?? [];
   const upcoming = applied
     .sort((a, b) => (a.allotmentDate || "9999").localeCompare(b.allotmentDate || "9999"))
     .slice(0, 3);
   const blocked = records?.reduce((total, ipo) => total + getPersonalIpoPendingAmount(ipo), 0) ?? 0;
-  const profit = records?.reduce((total, ipo) => total + ipo.netProfit, 0) ?? 0;
+  const personalProfit = records?.reduce((total, ipo) => total + ipo.netProfit, 0);
+  const profit = personalProfit === undefined || groupProfit === null ? null : personalProfit + groupProfit;
+  const profitLoading = (!records && !loadFailed) || (groupProfit === null && !groupLoadFailed);
   const firstName = ledgerUser?.name.trim().split(/\s+/)[0];
   const greeting = firstName && !isStealthMode ? `Hi, ${firstName}` : "Your ledger";
   const latest = notifications[0];
@@ -58,13 +78,20 @@ const PhoneHome = () => {
       <div className="phone-home">
         <h1>{greeting}</h1>
 
-        <section className="phone-balance" aria-label="Personal IPO balances" aria-busy={!records && !loadFailed}>
-          <p>Personal realized profit</p>
-          <strong data-negative={!isStealthMode && profit < 0}>
-            {records ? formatStealthMoney(money.format(profit)) : "—"}
+        <section className="phone-balance" aria-label="Your IPO balances" aria-busy={profitLoading}>
+          <p>Your total realized profit</p>
+          <strong data-negative={!isStealthMode && profit !== null && profit < 0}>
+            {profit === null || loadFailed || groupLoadFailed ? "—" : formatStealthMoney(money.format(profit))}
           </strong>
+          <div className="phone-profit-breakdown">
+            <span>Personal <b>{personalProfit === undefined || loadFailed ? "—" : formatStealthMoney(money.format(personalProfit))}</b></span>
+            <span>Group share <b>{groupProfit === null || groupLoadFailed ? "—" : formatStealthMoney(money.format(groupProfit))}</b></span>
+          </div>
+          {groupLoadFailed && (
+            <p role="status">Couldn’t load group profit. <button type="button" className="underline" onClick={() => setGroupRefresh((value) => value + 1)}>Retry</button></p>
+          )}
           <div className="phone-balance-meta">
-            <span>Capital blocked</span>
+            <span>Personal capital blocked</span>
             <span>{records ? formatStealthMoney(money.format(blocked)) : "—"}</span>
           </div>
           <Link className="phone-balance-link" to={`${basePath}/personal`}>

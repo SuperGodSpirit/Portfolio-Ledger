@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from "react";
-import { Bell, AlertTriangle, Shield, CheckCircle, Info } from "lucide-react";
+import { useState, useRef, useEffect, useId } from "react";
+import { Bell, AlertTriangle, Shield, CheckCircle, Info, ChevronDown, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useInAppNotifications } from "../../hooks/useInAppNotifications";
 import type { NotificationCategory } from "../../types/notification";
@@ -14,7 +14,7 @@ export default function NotificationBell({ basePath, insideMenu = false, onNavig
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, markAllAsRead, isLoading, loadError, readError } = useInAppNotifications();
   const preview = notifications.slice(0, 5);
-  const label = insideMenu ? "Notifications preview" : "Notifications";
+  const mobilePreviewId = useId();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -62,17 +62,55 @@ export default function NotificationBell({ basePath, insideMenu = false, onNavig
     return Math.floor(seconds) + "s ago";
   };
 
+  if (insideMenu) {
+    return (
+      <div className="phone-inbox-preview">
+        <button type="button" className="phone-menu-link"
+          aria-label={unreadCount ? `Notifications preview (${unreadCount} unread)` : "Notifications preview"}
+          aria-controls={mobilePreviewId} aria-expanded={isOpen} onClick={() => setIsOpen(open => !open)}>
+          <Bell size={19} aria-hidden="true" />
+          <span>Notifications preview</span>
+          {unreadCount > 0 && <small>{unreadCount}</small>}
+          <ChevronDown size={16} aria-hidden="true" className={isOpen ? "rotate-180" : undefined} />
+        </button>
+        <div id={mobilePreviewId} className="phone-inbox-preview-content" hidden={!isOpen}>
+          {(loadError || readError) && (
+            <p role="status" className="text-ledger-amber">{readError || loadError}</p>
+          )}
+          {preview.length ? (
+            <ul>
+              {preview.slice(0, 3).map((item) => (
+                <li key={item.id}>
+                  <span>{item.title}</span>
+                  <small>{getTimeAgo(item.sentAt.toDate())}</small>
+                </li>
+              ))}
+            </ul>
+          ) : !loadError && (
+            <p role="status">{isLoading ? "Loading notifications…" : "You’re all caught up."}</p>
+          )}
+          <div className="phone-inbox-preview-actions">
+            <Link to={`${basePath}/notifications`} onClick={onNavigate}>
+              View All Notifications <ChevronRight size={14} aria-hidden="true" />
+            </Link>
+            {unreadCount > 0 && <button type="button" onClick={handleMarkAllAsRead}>Mark all as read</button>}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="xl:relative" ref={dropdownRef}>
       <button
         type="button"
-        aria-label={unreadCount ? `${label} (${unreadCount} unread)` : label}
+        aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
-        className={insideMenu ? "phone-menu-link text-left" : "relative p-2 text-ledger-text-secondary hover:text-white transition-colors rounded-full hover:bg-white/5"}
+        className="relative p-2 text-ledger-text-secondary hover:text-white transition-colors rounded-full hover:bg-white/5"
       >
         <Bell className="h-6 w-6" />
-        {insideMenu ? <span>Notifications preview</span> : unreadCount > 0 && (
+        {unreadCount > 0 && (
           <span className="absolute top-1 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-[#0d1117]">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -80,9 +118,7 @@ export default function NotificationBell({ basePath, insideMenu = false, onNavig
       </button>
 
       {isOpen && (
-        <div className={insideMenu
-          ? "mb-2 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20]"
-          : "absolute right-0 z-50 mt-2 w-96 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20] shadow-2xl shadow-black/50 max-xl:right-4 max-xl:top-full max-xl:flex max-xl:max-h-[calc(100dvh-6rem)] max-xl:max-w-[calc(100%-2rem)] max-xl:flex-col"}>
+        <div className="absolute right-0 z-50 mt-2 w-96 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20] shadow-2xl shadow-black/50 max-xl:right-4 max-xl:top-full max-xl:flex max-xl:max-h-[calc(100dvh-6rem)] max-xl:max-w-[calc(100%-2rem)] max-xl:flex-col">
           <div className="flex items-center justify-between max-xl:shrink-0 max-xl:flex-wrap max-xl:gap-2 border-b border-ledger-line bg-white/[0.02] p-4">
             <h3 className="font-semibold text-white">Notifications</h3>
             {unreadCount > 0 && (

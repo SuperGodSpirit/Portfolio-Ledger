@@ -1,5 +1,6 @@
-import type { CalculationSnapshot, IpoMemberEntry, MemberEntitlement, SettlementInstruction } from "../types/ipo";
+import type { CalculationSnapshot, IpoMemberEntry, IpoRecord, MemberEntitlement, SettlementInstruction } from "../types/ipo";
 import type { PortfolioMember } from "../types/portfolio";
+import type { LedgerUser } from "../types/user";
 
 export const getGroupIpoStage = (entries: Record<string, IpoMemberEntry>, allotmentRecorded: boolean) => {
   if (!allotmentRecorded) return "Awaiting allotment";
@@ -8,6 +9,23 @@ export const getGroupIpoStage = (entries: Record<string, IpoMemberEntry>, allotm
   if (allotted.some((entry) => entry.finalBankCredit == null)) return "Awaiting sale proceeds";
   return "Ready to settle";
 };
+
+export const getRealizedGroupProfitForMember = (ipos: IpoRecord[], user: Pick<LedgerUser, "uid" | "name">) =>
+  ipos.reduce((total, ipo) => {
+    if (ipo.status !== "active" || getGroupIpoStage(ipo.memberEntries, ipo.allotmentRecorded ?? true) !== "Ready to settle") {
+      return total;
+    }
+    const shares = ipo.calculationSnapshot.memberEntitlements ?? [];
+    const identityMatches = shares.filter((share) =>
+      share.memberCode === user.uid ||
+      ipo.lockedPsr?.some((member) => member.code === share.memberCode && member.uid === user.uid));
+    if (identityMatches.length) {
+      return total + identityMatches.reduce((sum, share) => sum + share.entitled, 0);
+    }
+    const legacyMatches = shares.filter((share) => share.memberName === user.name &&
+      !ipo.lockedPsr?.some((member) => member.code === share.memberCode && member.uid));
+    return total + (legacyMatches.length === 1 ? legacyMatches[0].entitled : 0);
+  }, 0);
 
 export const calculateIpoSettlement = (
   memberEntries: Record<string, IpoMemberEntry>,
