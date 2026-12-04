@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, LineChart, Trophy, CalendarDays, BarChart2, PieChart as PieChartIcon } from "lucide-react";
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, Legend } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { useAuth } from "../context/AuthContext";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { getIpos, filterIposForUser } from "../services/ipoService";
@@ -214,30 +214,37 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                 <p className="text-sm font-medium text-ledger-gray">No portfolio data to display.</p>
               </div>
             ) : (
-              <div className="h-[250px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={portfolioChartData}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={5}
-                      dataKey="value"
-                      stroke="none"
-                    >
-                      {portfolioChartData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={entry.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip 
-                      contentStyle={{ backgroundColor: '#101418', borderColor: 'rgba(255,255,255,0.05)', borderRadius: '8px' }}
-                      itemStyle={{ color: '#fff' }}
-                    />
-                    <Legend verticalAlign="bottom" height={36} iconType="circle" />
-                  </PieChart>
-                </ResponsiveContainer>
+              <div className="flex w-full flex-col items-center gap-2">
+                <div aria-hidden="true" className="pointer-events-none h-[200px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart accessibilityLayer={false}>
+                      <Pie
+                        data={portfolioChartData}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={80}
+                        paddingAngle={5}
+                        dataKey="value"
+                        stroke="none"
+                        isAnimationActive={false}
+                      >
+                        {portfolioChartData.map((entry) => (
+                          <Cell key={entry.name} fill={entry.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <ul aria-label="IPO counts by portfolio" className="flex list-none flex-wrap justify-center gap-2">
+                  {portfolioChartData.map((entry) => (
+                    <li key={entry.name} className="flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm">
+                      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
+                      <span className="text-ledger-gray">{entry.name}</span>
+                      <span className="font-medium tabular-nums text-white">{entry.value}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
           </div>

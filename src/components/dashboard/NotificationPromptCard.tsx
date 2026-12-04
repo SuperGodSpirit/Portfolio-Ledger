@@ -1,24 +1,20 @@
 import React, { useState, useEffect } from "react";
 import { Bell } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import { useInAppNotifications } from "../../hooks/useInAppNotifications";
 import { requestNotificationPermission } from "../../services/notificationService";
 
 const NotificationPromptCard: React.FC = () => {
   const { ledgerUser } = useAuth();
+  const { pushPreferences } = useInAppNotifications();
   const [isVisible, setIsVisible] = useState(false);
+  const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    // Only show the card if notifications are supported, not already granted, and the user hasn't explicitly disabled them in settings
-    if (
-      "Notification" in window &&
-      Notification.permission !== "granted" &&
-      Notification.permission !== "denied" &&
-      ledgerUser?.notifications?.enabled !== false
-    ) {
-      setIsVisible(true);
-    }
-  }, [ledgerUser]);
+    setIsVisible(Boolean(ledgerUser && import.meta.env.VITE_FIREBASE_VAPID_KEY && "Notification" in window &&
+      Notification.permission === "default" && pushPreferences?.enabled !== false));
+  }, [ledgerUser, pushPreferences?.enabled]);
 
   const handleEnable = async () => {
     if (!ledgerUser) return;
@@ -28,8 +24,7 @@ const NotificationPromptCard: React.FC = () => {
     if (granted) {
       setIsVisible(false);
     } else {
-      alert("We couldn't enable push notifications. If you're using an ad-blocker or Brave browser, its strict privacy settings often block notifications by default.\n\nYou can safely whitelist this site to receive alerts, or simply ignore this prompt if you prefer not to receive them!");
-      setIsVisible(false); // Hide the card if they denied or it failed, so it's not annoying
+      setFeedback("Push is unavailable on this device. Alerts still appear in your inbox.");
     }
   };
 
@@ -46,6 +41,7 @@ const NotificationPromptCard: React.FC = () => {
           <p className="text-sm text-gray-600 mt-1">
             Get IPO alerts, settlement reminders, and account updates directly to your device.
           </p>
+          {feedback && <p role="status" className="mt-2 text-sm text-gray-600">{feedback}</p>}
         </div>
       </div>
       <button

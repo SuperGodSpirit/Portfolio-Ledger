@@ -2,25 +2,26 @@ import { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
+import { useInAppNotifications } from "../hooks/useInAppNotifications";
 import { updateNotificationPreferences, requestNotificationPermission } from "../services/notificationService";
 import type { NotificationPreferences } from "../types/user";
 import { Bell, BellOff } from "lucide-react";
 
 const SettingsPage = () => {
   const { ledgerUser } = useAuth();
+  const { pushPreferences } = useInAppNotifications();
   const [preferences, setPreferences] = useState<NotificationPreferences>({
-    enabled: false,
-    ipoAlerts: false,
-    settlementAlerts: false,
-    adminAlerts: false,
+    enabled: true,
+    ipoAlerts: true,
+    settlementAlerts: true,
+    adminAlerts: true,
   });
   const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{ error: boolean; text: string } | null>(null);
 
   useEffect(() => {
-    if (ledgerUser?.notifications) {
-      setPreferences(ledgerUser.notifications);
-    }
-  }, [ledgerUser]);
+    if (pushPreferences) setPreferences(pushPreferences);
+  }, [pushPreferences]);
 
   const handleToggle = (key: keyof NotificationPreferences) => {
     setPreferences((prev) => ({
@@ -32,23 +33,21 @@ const SettingsPage = () => {
   const handleSave = async () => {
     if (!ledgerUser) return;
     setLoading(true);
-    
-    if (preferences.enabled && Notification.permission !== "granted") {
-      const granted = await requestNotificationPermission(ledgerUser.uid);
-      if (!granted) {
-        alert("Please enable notification permissions in your browser to receive alerts.");
-        setLoading(false);
+    setFeedback(null);
+    try {
+      const push = preferences.enabled ? requestNotificationPermission(ledgerUser.uid) : Promise.resolve(false);
+      const saved = await updateNotificationPreferences(ledgerUser.uid, preferences);
+      if (!saved) {
+        setFeedback({ error: true, text: "Couldn’t save your preferences. Try again." });
         return;
       }
+      const deviceReady = await push;
+      setFeedback({ error: false, text: preferences.enabled && !deviceReady
+        ? "Preferences saved. Push is unavailable on this device. Alerts still appear in your inbox."
+        : preferences.enabled ? "Preferences saved. Push is enabled on this device." : "Push notifications are off. Your inbox is still available." });
+    } finally {
+      setLoading(false);
     }
-
-    const success = await updateNotificationPreferences(ledgerUser.uid, preferences);
-    if (success) {
-      alert("Settings saved successfully.");
-    } else {
-      alert("Failed to save settings.");
-    }
-    setLoading(false);
   };
 
   return (
@@ -134,7 +133,8 @@ const SettingsPage = () => {
               </div>
             )}
           </div>
-          <div className="p-6 bg-gray-50 flex justify-end">
+          <div className="flex flex-wrap items-center justify-end gap-3 bg-gray-50 p-6">
+             {feedback && <p role="status" className={feedback.error ? "text-sm text-red-700" : "text-sm text-gray-600"}>{feedback.text}</p>}
              <button
                 onClick={handleSave}
                 disabled={loading}

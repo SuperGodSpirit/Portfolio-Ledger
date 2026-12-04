@@ -10,7 +10,8 @@ interface NotificationBellProps {
 
 export default function NotificationBell({ basePath }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { notifications, unreadCount, markAllAsRead } = useInAppNotifications(5);
+  const { notifications, unreadCount, markAllAsRead, isLoading, loadError, readError } = useInAppNotifications();
+  const preview = notifications.slice(0, 5);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -60,7 +61,10 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        type="button"
+        aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(open => !open)}
         className="relative p-2 text-ledger-text-secondary hover:text-white transition-colors rounded-full hover:bg-white/5"
       >
         <Bell className="h-6 w-6" />
@@ -85,15 +89,20 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
             )}
           </div>
 
+          {(loadError || readError) && (
+            <p role="status" className="px-4 py-2 text-xs text-ledger-amber">{readError || loadError}</p>
+          )}
           <div className="max-h-[60vh] overflow-y-auto custom-scrollbar">
-            {notifications.length === 0 ? (
+            {isLoading && preview.length === 0 ? (
+              <p role="status" className="p-4 text-center text-sm text-ledger-gray">Loading notifications…</p>
+            ) : preview.length === 0 ? (
               <div className="p-8 text-center text-ledger-text-secondary flex flex-col items-center">
                 <Bell className="h-8 w-8 mb-3 opacity-20" />
-                <p className="text-sm">You're all caught up!</p>
+                <p className="text-sm">{loadError ? "Open the inbox to try again." : "You're all caught up!"}</p>
               </div>
             ) : (
               <div className="divide-y divide-ledger-line/50">
-                {notifications.map((notif) => (
+                {preview.map((notif) => (
                   <div key={notif.id} className="p-4 hover:bg-white/[0.02] transition-colors flex gap-4">
                     <div className="mt-1 flex-shrink-0">
                       {getIcon(notif.category)}

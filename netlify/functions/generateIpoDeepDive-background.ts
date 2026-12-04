@@ -71,7 +71,7 @@ export const handler: Handler = async (event) => {
       console.error("Forbidden: Insufficient permissions");
       return { statusCode: 403, body: "Forbidden" };
     }
-    const callerName = caller.displayName || "Unknown User";
+    const callerName = caller.name || caller.displayName || "Unknown User";
 
     let body;
     try {
@@ -161,12 +161,10 @@ export const handler: Handler = async (event) => {
           targetType: "users",
           targets: [callerUid],
           title: "Deep Dive Failed",
-          message: `Your AI Deep Dive Report for ${ipoData.name} failed to generate: ${error.message}`,
-          type: "error",
-          link: `/`,
-          createdAt: FieldValue.serverTimestamp(),
-          read: false
-        });
+          body: `Your AI Deep Dive report for ${ipoData.name} could not be generated. You can retry from the IPO page.`,
+          category: "adminAlerts",
+          sentAt: FieldValue.serverTimestamp(),
+        }).catch(error => console.error("Failed to save Deep Dive notification", error));
 
         return { statusCode: 500, body: "Generation failed" };
     }
@@ -206,12 +204,11 @@ export const handler: Handler = async (event) => {
       targetType: "users",
       targets: [callerUid],
       title: "Deep Dive Ready",
-      message: `Your AI Deep Dive Report for ${ipoData.name} is ready.`,
-      type: "info",
+      body: `Your AI Deep Dive report for ${ipoData.name} is ready.`,
+      category: "adminAlerts",
       link: `/ipo/${ipoId}/deep-dive`,
-      createdAt: FieldValue.serverTimestamp(),
-      read: false
-    });
+      sentAt: FieldValue.serverTimestamp(),
+    }).catch(error => console.error("Failed to save Deep Dive notification", error));
 
     return { statusCode: 200, body: "Completed" };
 

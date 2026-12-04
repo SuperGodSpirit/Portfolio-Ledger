@@ -45,12 +45,6 @@ service cloud.firestore {
       return userPortfolios(user).hasAny([portfolioId]);
     }
 
-    function userPortfolios(user) {
-      let alpha = user.get('portfolioAlpha', false) == true || user.get('PortfolioAlpha', false) == true;
-      let beta = user.get('portfolioBeta', false) == true || user.get('PortfolioBeta', false) == true;
-      return user.get('portfolios', (alpha ? ['portfolioAlpha'] : []).concat(beta ? ['portfolioBeta'] : []));
-    }
-
     // ==========================================
     // USERS COLLECTION
     // ==========================================
@@ -190,8 +184,28 @@ service cloud.firestore {
     // ==========================================
     // NOTIFICATIONS COLLECTION
     // ==========================================
+    function userPortfolios(user) {
+      let alpha = user.get('portfolioAlpha', false) == true || user.get('PortfolioAlpha', false) == true;
+      let beta = user.get('portfolioBeta', false) == true || user.get('PortfolioBeta', false) == true;
+      return user.get('portfolios', (alpha ? ['portfolioAlpha'] : []).concat(beta ? ['portfolioBeta'] : []));
+    }
+
+    function notificationRoleTargets() {
+      let role = getUserData().get('role', '').lower();
+      return role == 'owner' ? ['owner', 'Owner', 'OWNER'] :
+        role == 'manager' ? ['manager', 'Manager', 'MANAGER'] :
+        role == 'viewer' ? ['viewer', 'Viewer', 'VIEWER'] : ['guest', 'Guest', 'GUEST'];
+    }
+
     match /notifications/{notificationId} {
-      allow read: if isActiveUser();
+      allow read: if isActiveUser() && (
+        isOwner() ||
+        (isOwnerOrManager() && resource.data.sentByUid == request.auth.uid) ||
+        resource.data.targetType == 'broadcast' ||
+        (resource.data.targetType == 'users' && request.auth.uid in resource.data.targets) ||
+        (resource.data.targetType == 'role' && resource.data.targets.hasAny(notificationRoleTargets())) ||
+        (resource.data.targetType == 'portfolio' && resource.data.targets.hasAny(userPortfolios(getUserData())))
+      );
       allow write: if false; // Only written by Netlify Function backend
     }
   }

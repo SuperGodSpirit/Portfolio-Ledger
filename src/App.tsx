@@ -1,6 +1,5 @@
-import React, { Suspense, useEffect } from "react";
+import React, { Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import { setupForegroundMessageListener } from "./services/notificationService";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import RoleRedirect from "./routes/RoleRedirect";
 import Spinner from "./components/ui/Spinner";
@@ -30,24 +29,6 @@ const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
 const DeepDiveReport = React.lazy(() => import("./pages/DeepDiveReport"));
 
 const App = () => {
-  useEffect(() => {
-    let unsubscribe: () => void;
-    setupForegroundMessageListener((payload) => {
-      console.log("Foreground message received:", payload);
-      if (payload?.notification) {
-        console.info(`🔔 ${payload.notification.title}: ${payload.notification.body}`);
-      }
-    }).then((unsub) => {
-      if (typeof unsub === "function") {
-        unsubscribe = unsub;
-      }
-    });
-    
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
-  }, []);
-
   return (
     <Suspense fallback={
       <div className="flex h-screen w-full items-center justify-center bg-[#0a0d11]">

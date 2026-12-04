@@ -1,6 +1,6 @@
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { normalizeUserRole, type LedgerUser } from "../types/user";
+import { normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
 
 type UserDocumentData = {
   name?: unknown;
@@ -16,7 +16,7 @@ type UserDocumentData = {
   createdAt?: unknown;
   updatedAt?: unknown;
   lastReadNotificationAt?: unknown;
-
+  notifications?: Partial<NotificationPreferences>;
 };
 
 export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
@@ -61,6 +61,12 @@ export const getLedgerUser = async (uid: string): Promise<LedgerUser | null> => 
     portfolioBeta: portfolios.includes("portfolioBeta"),
     createdAt: data.createdAt as any,
     updatedAt: data.updatedAt as any,
+    notifications: data.notifications ? {
+      enabled: data.notifications.enabled !== false,
+      ipoAlerts: data.notifications.ipoAlerts !== false,
+      settlementAlerts: data.notifications.settlementAlerts !== false,
+      adminAlerts: data.notifications.adminAlerts !== false,
+    } : undefined,
     lastReadNotificationAt: typeof data.lastReadNotificationAt === "string" ? data.lastReadNotificationAt : null,
   };
 };

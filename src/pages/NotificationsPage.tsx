@@ -1,4 +1,5 @@
 import { Bell, AlertTriangle, Shield, CheckCircle, Info } from "lucide-react";
+import { Link } from "react-router-dom";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { useInAppNotifications } from "../hooks/useInAppNotifications";
 import type { NotificationCategory } from "../types/notification";
@@ -9,8 +10,7 @@ interface NotificationsPageProps {
 }
 
 export default function NotificationsPage({ basePath }: NotificationsPageProps) {
-  // Fetch up to 100 for the full page
-  const { notifications, unreadCount, markAllAsRead, localLastReadStr } = useInAppNotifications(100);
+  const { notifications, unreadCount, markAllAsRead, isUnread, isLoading, loadError, readError } = useInAppNotifications();
 
   const getIcon = (category: NotificationCategory) => {
     switch (category) {
@@ -54,8 +54,15 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
         </p>
       </div>
 
+      {(loadError || readError) && (
+        <p role="status" className="mb-4 text-sm text-ledger-amber">{readError || loadError}</p>
+      )}
       <div className="bg-[#151a20] rounded-2xl border border-ledger-line shadow-xl overflow-hidden">
-        {notifications.length === 0 ? (
+        {isLoading && notifications.length === 0 ? (
+          <p role="status" className="p-8 text-center text-sm text-ledger-gray">Loading notifications…</p>
+        ) : loadError && notifications.length === 0 ? (
+          <p className="p-8 text-center text-sm text-ledger-gray">Refresh the page to try again.</p>
+        ) : notifications.length === 0 ? (
           <div className="p-16 flex flex-col items-center justify-center text-ledger-text-secondary">
             <div className="h-16 w-16 bg-[#0a0d11] rounded-full flex items-center justify-center border border-ledger-line mb-4">
               <Bell className="h-8 w-8 text-[#8793a3] opacity-50" />
@@ -66,15 +73,13 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
         ) : (
           <div className="divide-y divide-ledger-line">
             {notifications.map((notif) => {
-              const isUnread = notif.sentAt && localLastReadStr 
-                ? notif.sentAt.toDate().getTime() > new Date(localLastReadStr).getTime()
-                : !localLastReadStr;
+              const unread = isUnread(notif);
 
               return (
                 <div 
                   key={notif.id} 
                   className={`p-6 flex gap-6 hover:bg-white/[0.02] transition-colors ${
-                    isUnread ? 'bg-white/[0.01]' : ''
+                    unread ? 'bg-white/[0.01]' : ''
                   }`}
                 >
                   <div className="flex-shrink-0 mt-1">
@@ -82,17 +87,22 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-4 mb-1">
-                      <h4 className={`text-lg font-medium truncate ${isUnread ? 'text-white' : 'text-gray-300'}`}>
+                      <h4 className={`text-lg font-medium truncate ${unread ? 'text-white' : 'text-gray-300'}`}>
                         {notif.title}
                       </h4>
                       <span className="text-sm text-ledger-text-secondary whitespace-nowrap">
                         {notif.sentAt ? formatDateTime(notif.sentAt.toDate()) : "Just now"}
                       </span>
                     </div>
-                    <p className={`text-sm leading-relaxed ${isUnread ? 'text-gray-300' : 'text-ledger-text-secondary'}`}>
+                    <p className={`text-sm leading-relaxed ${unread ? 'text-gray-300' : 'text-ledger-text-secondary'}`}>
                       {notif.body}
                     </p>
-                    {isUnread && (
+                    {notif.link && (
+                      <Link to={notif.link} className="mt-2 inline-block text-sm text-ledger-blue hover:underline">
+                        View report
+                      </Link>
+                    )}
+                    {unread && (
                       <span className="inline-block mt-3 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-ledger-primary/20 text-ledger-primary border border-ledger-primary/30">
                         New
                       </span>

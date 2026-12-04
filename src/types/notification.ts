@@ -7,6 +7,7 @@ export interface NotificationHistoryItem {
   id?: string;
   title: string;
   body: string;
+  link?: string;
   sentByUid: string;
   sentByName: string;
   sentAt: Timestamp;
@@ -16,5 +17,5 @@ export interface NotificationHistoryItem {
   successCount: number;
   failureCount: number;
   category: NotificationCategory;
-  status: "success" | "partial" | "failed";
+  status: "sending" | "success" | "partial" | "failed";
 }

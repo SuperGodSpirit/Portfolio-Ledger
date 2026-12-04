@@ -56,11 +56,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const profile = await getLedgerUser(currentUser.uid);
         setLedgerUser(profile);
 
-        // Auto-sync push notification token if permissions are already granted
-        if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-          import("../services/notificationService").then(({ requestNotificationPermission }) => {
-            requestNotificationPermission(currentUser.uid).catch(e => console.warn("Failed to background sync push token", e));
-          });
+        if (profile?.status === "active" && profile.notifications?.enabled !== false) {
+          void import("../services/notificationService").then(({ syncPushDevice }) => syncPushDevice(currentUser.uid));
         }
       } catch (profileError) {
         setLedgerUser(null);
@@ -107,6 +104,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         userName: ledgerUser.name,
         description: `User logged out (Role: ${ledgerUser.role})`,
       }).catch(e => console.error("Failed to log logout event", e));
+    }
+    const uid = auth.currentUser?.uid;
+    if (uid) {
+      const unregister = import("../services/notificationService")
+        .then(({ unregisterPushDevice }) => unregisterPushDevice(uid))
+        .catch(error => console.warn("Couldn’t disconnect push notifications", error));
+      // Keep sign-out responsive when Firestore or FCM is offline.
+      await new Promise<void>(resolve => {
+        const timeout = setTimeout(resolve, 1500);
+        void unregister.finally(() => {
+          clearTimeout(timeout);
+          resolve();
+        });
+      });
     }
     await signOut(auth);
   }, [ledgerUser]);

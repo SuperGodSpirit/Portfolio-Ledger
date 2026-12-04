@@ -30,208 +30,169 @@ const initializeFirebase = () => {
   }
 };
 
-export const handler: Handler = async (event) => {
-  if (event.httpMethod !== "POST") {
-    return { statusCode: 405, body: "Method Not Allowed" };
+const reply = (statusCode: number, body: object) => ({
+  statusCode,
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const categories = ["ipoAlerts", "settlementAlerts", "adminAlerts"] as const;
+type Category = typeof categories[number];
+type TargetType = "broadcast" | "users" | "role" | "portfolio";
+
+function parseNotification(body: string | null) {
+  const input = JSON.parse(body || "{}");
+  if (!input || typeof input !== "object") return null;
+  const title = typeof input.title === "string" ? input.title.trim() : "";
+  const message = typeof input.body === "string" ? input.body.trim() : "";
+  const targetType: TargetType = input.targetType;
+  const category: Category = input.notificationCategory ?? "adminAlerts";
+  if (!title || !message || !["broadcast", "users", "role", "portfolio"].includes(targetType) || !categories.includes(category)) return null;
+
+  let targets: string[] = [];
+  if (targetType !== "broadcast") {
+    if (!Array.isArray(input.targets) || !input.targets.every((target: unknown) => typeof target === "string" && target.trim())) return null;
+    targets = [...new Set<string>(input.targets.map((target: string) => targetType === "role" ? target.trim().toLowerCase() : target.trim()))];
+    if (targets.length === 0 || (targetType === "role" && targets.some(role => !["owner", "manager", "viewer", "guest"].includes(role)))) return null;
   }
+  return { title, body: message, targetType, category, targets };
+}
+
+function portfolioIds(data: FirebaseFirestore.DocumentData): string[] {
+  if (Array.isArray(data.portfolios)) return data.portfolios;
+  return [
+    ...(data.portfolioAlpha === true || data.PortfolioAlpha === true ? ["portfolioAlpha"] : []),
+    ...(data.portfolioBeta === true || data.PortfolioBeta === true ? ["portfolioBeta"] : []),
+  ];
+}
+
+export const handler: Handler = async (event) => {
+  if (event.httpMethod !== "POST") return reply(405, { error: "Method not allowed." });
+
+  const token = (event.headers.authorization || event.headers.Authorization)?.match(/^Bearer (\S+)$/i)?.[1];
+  if (!token) return reply(401, { error: "Sign in to send a notification." });
 
   try {
-    // 0. Initialize Firebase inside the handler to prevent global scope crashes (502s)
     initializeFirebase();
-    const db = getFirestore();
-    const messaging = getMessaging();
     const auth = getAuth();
-
-    // 1. Verify Caller Authentication
-    const authHeader = event.headers.authorization || event.headers.Authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
-      return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized: Missing Bearer Token" }) };
-    }
-
-    const idToken = authHeader.split("Bearer ")[1];
-    let decodedToken;
+    let callerUid: string;
     try {
-      decodedToken = await auth.verifyIdToken(idToken);
-    } catch (error) {
-      return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized: Invalid Token" }) };
+      callerUid = (await auth.verifyIdToken(token, true)).uid;
+    } catch {
+      return reply(401, { error: "Your session has expired. Sign in again." });
     }
 
-    const callerUid = decodedToken.uid;
-
-    // 2. Verify Caller Permissions (Must be active owner or manager)
-    const callerDoc = await db.collection("users").doc(callerUid).get();
-    const callerData = callerDoc.data();
-
-    if (!callerData || callerData.status !== "active" || (callerData.role !== "owner" && callerData.role !== "manager")) {
-      return { statusCode: 403, body: JSON.stringify({ error: "Forbidden: Insufficient Permissions" }) };
+    const db = getFirestore();
+    const users = db.collection("users");
+    const caller = (await users.doc(callerUid).get()).data();
+    if (caller?.status !== "active" || (caller.role !== "owner" && caller.role !== "manager")) {
+      return reply(403, { error: "Only active owners and managers can send notifications." });
     }
 
-    // 3. Rate Limiting (Max 5 notifications per minute per admin)
-    const oneMinuteAgo = new Date(Date.now() - 60000);
-    const recentSnapshot = await db.collection("notifications")
-      .where("sentByUid", "==", callerUid)
-      .where("sentAt", ">", Timestamp.fromDate(oneMinuteAgo))
-      .get();
-    
-    if (recentSnapshot.size >= 5) {
-      return { statusCode: 429, body: JSON.stringify({ error: "Too Many Requests: Rate limit exceeded. Please wait a minute." }) };
+    let notification: ReturnType<typeof parseNotification>;
+    try {
+      notification = parseNotification(event.body);
+    } catch {
+      notification = null;
+    }
+    if (!notification) return reply(400, { error: "Enter a title, message, and valid notification targets." });
+
+    const { title, body, targetType, targets, category } = notification;
+    const outbox = db.collection("notifications");
+    const recent = outbox.where("sentByUid", "==", callerUid).where("sentAt", ">", Timestamp.fromMillis(Date.now() - 60000)).limit(5);
+    const [active, legacyActive] = await Promise.all([
+      users.where("status", "==", "active").get(),
+      users.where("active", "==", true).get(),
+    ]);
+    const matching = new Map(active.docs.map(user => [user.id, user.data()]));
+    for (const user of legacyActive.docs) {
+      const data = user.data();
+      if (data.status === undefined || data.status === "") matching.set(user.id, data);
     }
 
-    // 4. Parse Request
-    const { title, body, targetType, targets, notificationCategory = "adminAlerts" } = JSON.parse(event.body || "{}");
-
-    if (!title || !body || !targetType) {
-      return { statusCode: 400, body: JSON.stringify({ error: "Bad Request: Missing required fields" }) };
-    }
-
-    // 5. Resolve Recipients from Firestore
-    const usersSnapshot = await db.collection("users").where("status", "==", "active").get();
-
-    // Map token to UID so we can prune invalid tokens later
-    const tokenMapping: { token: string; uid: string }[] = [];
-    let recipientCount = 0;
-
-    usersSnapshot.docs.forEach(doc => {
-      const data = doc.data();
-      const tokens = data.notificationTokens || [];
-      if (tokens.length === 0) return;
-
-      // Filter out users who have disabled notifications globally
-      if (data.notifications?.enabled === false) return;
-      
-      // Filter out based on specific category preferences
-      if (notificationCategory === "ipoAlerts" && data.notifications?.ipoAlerts === false) return;
-      if (notificationCategory === "settlementAlerts" && data.notifications?.settlementAlerts === false) return;
-      if (notificationCategory === "adminAlerts" && data.notifications?.adminAlerts === false) return;
-
-      let shouldInclude = false;
-
-      if (targetType === "broadcast") {
-        shouldInclude = true;
-      } else if (targetType === "role" && Array.isArray(targets)) {
-        const lowerTargets = targets.map(t => typeof t === 'string' ? t.toLowerCase() : t);
-        if (lowerTargets.includes((data.role || "").toLowerCase())) {
-          shouldInclude = true;
-        }
-      } else if (targetType === "portfolio" && Array.isArray(targets) && data.portfolios?.some((p: string) => targets.includes(p))) {
-        shouldInclude = true;
-      } else if (targetType === "users" && Array.isArray(targets) && targets.includes(doc.id)) {
-        shouldInclude = true;
-      }
-
-      if (shouldInclude) {
-        tokens.forEach((t: string) => tokenMapping.push({ token: t, uid: doc.id }));
-        recipientCount++;
-      }
+    const recipients = [...matching].filter(([uid, data]) => {
+      if (targetType === "broadcast") return true;
+      if (targetType === "users") return targets.includes(uid);
+      if (targetType === "role") return typeof data.role === "string" && targets.includes(data.role.toLowerCase());
+      return portfolioIds(data).some(portfolio => targets.includes(portfolio));
     });
+    if (recipients.length === 0) return reply(400, { error: "No active accounts match those targets." });
 
-    // 6. Dispatch Notifications & Collect Metrics
-    let totalSuccess = 0;
-    let totalFailure = 0;
-    let status = "success";
-    
-    // We will collect dead tokens to batch delete them
-    const deadTokensToPrune: { [uid: string]: string[] } = {};
+    // A single device token receives at most one push, even if it appears more than once.
+    const pushTokens = new Map<string, Set<string>>();
+    for (const [uid, data] of recipients) {
+      if (data.notifications?.enabled === false || data.notifications?.[category] === false || !Array.isArray(data.notificationTokens)) continue;
+      for (const token of data.notificationTokens) {
+        if (typeof token !== "string" || !token) continue;
+        const tokenOwners = pushTokens.get(token) ?? new Set<string>();
+        tokenOwners.add(uid);
+        pushTokens.set(token, tokenOwners);
+      }
+    }
 
-    if (tokenMapping.length > 0) {
-      // Chunk tokens into batches of 500 (FCM limit for sendEachForMulticast)
-      const chunkSize = 500;
-      for (let i = 0; i < tokenMapping.length; i += chunkSize) {
-        const chunk = tokenMapping.slice(i, i + chunkSize);
-        const tokensToCall = chunk.map(c => c.token);
+    const record = outbox.doc();
+    const accepted = await db.runTransaction(async transaction => {
+      if ((await transaction.get(recent)).size >= 5) return false;
+      transaction.create(record, {
+        title, body, category, targetType,
+        targets: targetType === "broadcast" ? null : targets,
+        sentByUid: callerUid,
+        sentByName: typeof caller.name === "string" ? caller.name : caller.role,
+        sentAt: FieldValue.serverTimestamp(),
+        recipientCount: recipients.length,
+        successCount: 0,
+        failureCount: 0,
+        status: pushTokens.size ? "sending" : "success",
+      });
+      return true;
+    });
+    if (!accepted) return reply(429, { error: "You can send five notifications per minute. Try again shortly." });
 
-        try {
-          const response = await messaging.sendEachForMulticast({
-            tokens: tokensToCall,
-            notification: { title, body }
-          });
-
-          totalSuccess += response.successCount;
-          totalFailure += response.failureCount;
-
-          if (response.failureCount > 0) {
-            response.responses.forEach((resp, idx) => {
-              if (!resp.success) {
-                const errorInfo = resp.error;
-                // Identify invalid tokens
-                if (errorInfo && (
-                  errorInfo.code === 'messaging/invalid-registration-token' ||
-                  errorInfo.code === 'messaging/registration-token-not-registered'
-                )) {
-                  const uid = chunk[idx].uid;
-                  const badToken = chunk[idx].token;
-                  if (!deadTokensToPrune[uid]) deadTokensToPrune[uid] = [];
-                  deadTokensToPrune[uid].push(badToken);
-                }
-              }
-            });
+    let successCount = 0;
+    let failureCount = 0;
+    const deadTokens = new Map<string, Set<string>>();
+    const tokens = [...pushTokens.keys()];
+    const siteUrl = process.env.URL;
+    for (let i = 0; i < tokens.length; i += 500) {
+      const chunk = tokens.slice(i, i + 500);
+      try {
+        const response = await getMessaging().sendEachForMulticast({
+          tokens: chunk,
+          notification: { title, body },
+          webpush: {
+            notification: { title, body, icon: "/pwa-192x192.png" },
+            ...(siteUrl?.startsWith("https://") ? { fcmOptions: { link: siteUrl } } : {}),
+          },
+        });
+        successCount += response.successCount;
+        failureCount += response.failureCount;
+        response.responses.forEach((item, index) => {
+          if (item.error?.code !== "messaging/invalid-registration-token" &&
+              item.error?.code !== "messaging/registration-token-not-registered") return;
+          const invalidToken = chunk[index];
+          for (const uid of pushTokens.get(invalidToken) ?? []) {
+            const invalid = deadTokens.get(uid) ?? new Set<string>();
+            invalid.add(invalidToken);
+            deadTokens.set(uid, invalid);
           }
-        } catch (err) {
-          console.error("Error sending multicast batch:", err);
-          status = "failed";
-        }
+        });
+      } catch (error) {
+        console.error("Notification push batch failed", error);
+        failureCount += chunk.length;
       }
-
-      if (totalFailure > 0 && totalSuccess > 0) status = "partial";
-      if (totalSuccess === 0 && totalFailure > 0) status = "failed";
-
-      // 7. Execute Token Pruning (Async fire-and-forget to save execution time)
-      const uidsToPrune = Object.keys(deadTokensToPrune);
-      if (uidsToPrune.length > 0) {
-        Promise.all(uidsToPrune.map(uid => {
-          return db.collection("users").doc(uid).update({
-            notificationTokens: FieldValue.arrayRemove(...deadTokensToPrune[uid])
-          }).catch(err => console.error(`Failed to prune tokens for user ${uid}`, err));
-        }));
-      }
-
-    } else {
-      console.log("No recipients matched the criteria or had tokens.");
     }
 
-    // 8. Save Accurate Notification History
-    await db.collection("notifications").add({
-      title,
-      body,
-      sentByUid: callerUid,
-      sentByName: callerData.name,
-      sentAt: FieldValue.serverTimestamp(),
-      targetType,
-      targets: targets || null,
-      recipientCount,
-      successCount: totalSuccess,
-      failureCount: totalFailure,
-      category: notificationCategory,
-      status
-    });
+    const status = failureCount === 0 ? "success" : successCount === 0 ? "failed" : "partial";
+    await Promise.all([
+      ...(tokens.length ? [record.update({ successCount, failureCount, status }).catch(error => console.error("Failed to save push results", error))] : []),
+      ...[...deadTokens].map(([uid, invalid]) => users.doc(uid)
+        .update({ notificationTokens: FieldValue.arrayRemove(...invalid) })
+        .catch(error => console.error("Failed to remove invalid push tokens", error))),
+    ]);
 
-    const diagnostics = {
-      totalActiveUsers: usersSnapshot.size,
-      usersWithTokens: usersSnapshot.docs.filter(d => (d.data().notificationTokens || []).length > 0).length,
-      usersPassedRoleCheck: usersSnapshot.docs.filter(d => {
-         const r = (d.data().role || "").toLowerCase();
-         return Array.isArray(targets) && targets.map(t=>String(t).toLowerCase()).includes(r);
-      }).length,
-      usersSkippedByPreferences: usersSnapshot.docs.filter(d => d.data().notifications?.enabled === false || d.data().notifications?.[notificationCategory] === false).length
-    };
-
-    return {
-      statusCode: 200,
-      body: JSON.stringify({ 
-        success: true, 
-        recipientCount, 
-        successCount: totalSuccess, 
-        failureCount: totalFailure, 
-        status,
-        diagnostics
-      })
-    };
-
-  } catch (error: any) {
-    console.error("Internal Server Error:", error);
-    return {
-      statusCode: 500,
-      body: JSON.stringify({ error: "Internal Server Error", details: error.message })
-    };
+    return reply(200, { recipientCount: recipients.length, successCount, failureCount, status });
+  } catch (error) {
+    console.error("Failed to send notification", error);
+    return reply(500, { error: "Couldn’t save the notification. Try again." });
   }
 };

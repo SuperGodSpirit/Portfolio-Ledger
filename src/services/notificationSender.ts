@@ -1,7 +1,5 @@
 import { auth } from "../config/firebase";
-
-export type TargetType = "users" | "role" | "portfolio" | "broadcast";
-export type NotificationCategory = "ipoAlerts" | "settlementAlerts" | "adminAlerts";
+import type { NotificationCategory, TargetType } from "../types/notification";
 
 interface SendNotificationPayload {
   title: string;
@@ -11,26 +9,16 @@ interface SendNotificationPayload {
   notificationCategory?: NotificationCategory;
 }
 
-const dispatchCache = new Map<string, number>();
+interface NotificationDelivery {
+  recipientCount: number;
+  successCount: number;
+  failureCount: number;
+}
 
-const dispatchNotification = async (payload: SendNotificationPayload) => {
-  // Simple Debounce: Prevent identical notifications from being sent within 5 seconds
-  const cacheKey = JSON.stringify(payload);
-  const lastSent = dispatchCache.get(cacheKey);
-  const now = Date.now();
-  if (lastSent && now - lastSent < 5000) {
-    console.warn("Notification debounced to prevent duplicate sending.");
-    return { success: true, debounced: true };
-  }
-  dispatchCache.set(cacheKey, now);
+const requests = new Map<string, Promise<NotificationDelivery>>();
 
-  const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error("You must be logged in to send notifications.");
-  }
-
-  const token = await currentUser.getIdToken();
-
+async function sendNotification(user: NonNullable<typeof auth.currentUser>, payload: SendNotificationPayload): Promise<NotificationDelivery> {
+  const token = await user.getIdToken();
   const response = await fetch("/.netlify/functions/sendNotification", {
     method: "POST",
     headers: {
@@ -40,57 +28,33 @@ const dispatchNotification = async (payload: SendNotificationPayload) => {
     body: JSON.stringify(payload),
   });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(data.error || "Failed to send notification.");
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data || typeof data.recipientCount !== "number") {
+    throw new Error(data?.error || "Couldn’t send the notification. Try again.");
   }
-
-  if (data.diagnostics) {
-    console.log("=== Notification Diagnostics ===");
-    console.table(data.diagnostics);
-  }
-
   return data;
-};
+}
+
+async function dispatchNotification(payload: SendNotificationPayload) {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to send notifications.");
+
+  const key = JSON.stringify([user.uid, payload]);
+  const existing = requests.get(key);
+  if (existing) return existing;
+  const request = sendNotification(user, payload);
+  requests.set(key, request);
+  try {
+    return await request;
+  } finally {
+    requests.delete(key);
+  }
+}
 
 export const notificationSender = {
-  sendBroadcast: async (title: string, body: string, category: NotificationCategory = "adminAlerts") => {
-    return dispatchNotification({
-      title,
-      body,
-      targetType: "broadcast",
-      notificationCategory: category,
-    });
-  },
-
-  sendToRole: async (roles: string[], title: string, body: string, category: NotificationCategory = "adminAlerts") => {
-    return dispatchNotification({
-      title,
-      body,
-      targetType: "role",
-      targets: roles,
-      notificationCategory: category,
-    });
-  },
-
-  sendToPortfolio: async (portfolios: string[], title: string, body: string, category: NotificationCategory = "adminAlerts") => {
-    return dispatchNotification({
-      title,
-      body,
-      targetType: "portfolio",
-      targets: portfolios,
-      notificationCategory: category,
-    });
-  },
-
-  sendToUsers: async (userIds: string[], title: string, body: string, category: NotificationCategory = "adminAlerts") => {
-    return dispatchNotification({
-      title,
-      body,
-      targetType: "users",
-      targets: userIds,
-      notificationCategory: category,
-    });
-  },
+  send: dispatchNotification,
+  sendToPortfolio: (targets: string[], title: string, body: string, notificationCategory: NotificationCategory = "adminAlerts") =>
+    dispatchNotification({ title, body, targetType: "portfolio", targets, notificationCategory }),
+  sendToUsers: (targets: string[], title: string, body: string, notificationCategory: NotificationCategory = "adminAlerts") =>
+    dispatchNotification({ title, body, targetType: "users", targets, notificationCategory }),
 };
