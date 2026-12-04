@@ -1,9 +1,12 @@
 import {
+  GoogleAuthProvider,
   onAuthStateChanged,
   signInWithEmailAndPassword,
+  signInWithPopup,
   signOut,
   type User,
 } from "firebase/auth";
+import { doc, runTransaction, serverTimestamp } from "firebase/firestore";
 import {
   createContext,
   useCallback,
@@ -14,7 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { auth } from "../config/firebase";
+import { auth, db } from "../config/firebase";
 import { getLedgerUser } from "../services/userService";
 import type { LedgerUser } from "../types/user";
 import { createAuditLog } from "../services/auditService";
@@ -25,9 +28,58 @@ type AuthContextValue = {
   isLoading: boolean;
   error: string | null;
   login: (email: string, password: string) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
+  completeGoogleRegistration: () => Promise<void>;
   register: (name: string, email: string, password: string, termsVersion?: string, privacyVersion?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
+};
+
+const logLogin = (profile: LedgerUser | null) => {
+  if (profile?.status !== "active") return;
+  void createAuditLog({
+    eventType: "user_login",
+    entityType: "system",
+    entityId: profile.uid,
+    userUid: profile.uid,
+    userName: profile.name,
+    description: `User logged in (Role: ${profile.role})`,
+  }).catch(error => console.error("Failed to log login event", error));
+};
+
+const createPendingProfile = async (
+  uid: string,
+  name: string,
+  termsVersion = "1.0",
+  privacyVersion = "1.0",
+) => {
+  const ref = doc(db, "users", uid);
+  const created = await runTransaction(db, async transaction => {
+    if ((await transaction.get(ref)).exists()) return false;
+    transaction.set(ref, {
+      name,
+      role: "viewer",
+      status: "pending",
+      portfolios: [],
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      termsAcceptedAt: new Date().toISOString(),
+      termsVersion,
+      privacyVersion,
+    });
+    return true;
+  });
+
+  if (created) {
+    void createAuditLog({
+      eventType: "terms_accepted",
+      entityType: "system",
+      entityId: uid,
+      userUid: uid,
+      userName: name,
+      description: `Accepted Terms v${termsVersion} and Privacy Policy v${privacyVersion}`,
+    }).catch(error => console.error("Failed to log terms acceptance", error));
+  }
 };
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -44,30 +96,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (isRegistering.current) return;
       setIsLoading(true);
       setError(null);
+      setLedgerUser(null);
       setFirebaseUser(currentUser);
 
       if (!currentUser) {
-        setLedgerUser(null);
         setIsLoading(false);
         return;
       }
 
       try {
         const profile = await getLedgerUser(currentUser.uid);
+        if (auth.currentUser?.uid !== currentUser.uid) return;
         setLedgerUser(profile);
 
         if (profile?.status === "active" && profile.notifications?.enabled !== false) {
           void import("../services/notificationService").then(({ syncPushDevice }) => syncPushDevice(currentUser.uid));
         }
       } catch (profileError) {
-        setLedgerUser(null);
+        if (auth.currentUser?.uid !== currentUser.uid) return;
         setError(
           profileError instanceof Error
             ? profileError.message
             : "Unable to load user profile.",
         );
       } finally {
-        setIsLoading(false);
+        if (auth.currentUser?.uid === currentUser.uid) setIsLoading(false);
       }
     });
 
@@ -78,20 +131,40 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setError(null);
     const cred = await signInWithEmailAndPassword(auth, email, password);
     try {
-      const profile = await getLedgerUser(cred.user.uid);
-      if (profile?.status === "active") {
-        createAuditLog({
-          eventType: "user_login",
-          entityType: "system",
-          entityId: cred.user.uid,
-          userUid: cred.user.uid,
-          userName: profile.name,
-          description: `User logged in (Role: ${profile.role})`,
-        }).catch(e => console.error("Failed to log login event", e));
-      }
+      logLogin(await getLedgerUser(cred.user.uid));
     } catch (e) {
       console.error("Failed to fetch profile during login", e);
     }
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    const previousUid = auth.currentUser?.uid;
+    const { user } = await signInWithPopup(auth, provider);
+    try {
+      const profile = await getLedgerUser(user.uid);
+      if (previousUid === user.uid && auth.currentUser?.uid === user.uid) {
+        setError(null);
+        setLedgerUser(profile);
+      }
+      logLogin(profile);
+    } catch (profileError) {
+      if (previousUid === user.uid) throw profileError;
+      console.error("Failed to fetch profile during Google login", profileError);
+    }
+  }, []);
+
+  const completeGoogleRegistration = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user?.providerData.some(provider => provider.providerId === GoogleAuthProvider.PROVIDER_ID)) {
+      throw new Error("Sign in with Google again to continue.");
+    }
+
+    const name = user.displayName?.trim() || user.email?.split("@")[0] || "Investor";
+    await createPendingProfile(user.uid, name);
+    const profile = await getLedgerUser(user.uid);
+    if (auth.currentUser?.uid === user.uid) setLedgerUser(profile);
   }, []);
 
   const logout = useCallback(async () => {
@@ -128,34 +201,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     isRegistering.current = true;
     try {
       const { createUserWithEmailAndPassword } = await import("firebase/auth");
-      const { doc, setDoc, serverTimestamp } = await import("firebase/firestore");
-      const { db } = await import("../config/firebase");
-
       const cred = await createUserWithEmailAndPassword(auth, email, password);
-      
-      const now = new Date().toISOString();
-
-      await setDoc(doc(db, "users", cred.user.uid), {
-        name,
-        role: "viewer",
-        status: "pending",
-        portfolios: [],
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        termsAcceptedAt: now,
-        termsVersion: termsVersion || "1.0",
-        privacyVersion: privacyVersion || "1.0"
-      });
-
-      // Log the terms acceptance
-      createAuditLog({
-        eventType: "terms_accepted",
-        entityType: "system",
-        entityId: cred.user.uid,
-        userUid: cred.user.uid,
-        userName: name,
-        description: `Accepted Terms v${termsVersion || "1.0"} and Privacy Policy v${privacyVersion || "1.0"}`,
-      }).catch(e => console.error("Failed to log terms acceptance", e));
+      await createPendingProfile(cred.user.uid, name, termsVersion || "1.0", privacyVersion || "1.0");
 
       setLedgerUser(await getLedgerUser(cred.user.uid));
       setFirebaseUser(cred.user);
@@ -186,11 +233,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       isLoading,
       error,
       login,
+      loginWithGoogle,
+      completeGoogleRegistration,
       logout,
       register,
       resetPassword,
     }),
-    [firebaseUser, ledgerUser, isLoading, error, login, logout, register, resetPassword],
+    [firebaseUser, ledgerUser, isLoading, error, login, loginWithGoogle, completeGoogleRegistration, logout, register, resetPassword],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
