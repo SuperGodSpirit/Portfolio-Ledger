@@ -1,4 +1,5 @@
 const source = "https://theipolist.in/data/ipos.json";
+const { createHash } = require("node:crypto");
 const startDate = "2026-01-01";
 const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -83,14 +84,18 @@ async function main() {
     marketRows = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
   }
   const rows = buildCatalog(feed, marketRows, indiaDate.format(new Date()));
-  const bytes = Buffer.byteLength(JSON.stringify(rows));
+  const serialized = JSON.stringify(rows);
+  const bytes = Buffer.byteLength(serialized);
   if (!rows.length || bytes > 750_000) throw new Error("The IPO catalog is empty or too large for a single Firestore document.");
   if (db) {
     const ref = db.doc("market_ipos_meta/ipo-catalog-2026");
+    const contentHash = createHash("sha256").update(serialized).digest("hex");
     await db.runTransaction(async (transaction) => {
       const previous = await transaction.get(ref);
       if (rows.length < (previous.get("rows")?.length ?? 0) * 0.9) throw new Error("The archive lost more than 10% of its recent issues.");
-      transaction.set(ref, { rows, updatedAt: new Date() });
+      if (previous.get("contentHash") !== contentHash) {
+        transaction.set(ref, { rows, contentHash, updatedAt: new Date() });
+      }
     });
   }
   console.log(`${dryRun ? "Validated" : "Synced"} ${rows.length} IPOs (${bytes} bytes); ${rows.filter(x => x.listingGainPercent !== null).length} with listing gain, ${rows.filter(x => x.gmp !== null).length} with GMP.`);
