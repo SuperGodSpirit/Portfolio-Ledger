@@ -37,6 +37,20 @@ const RoleHome = ({ desktop: Desktop }: { desktop: React.ComponentType }) => {
 };
 
 const App = () => {
+  React.useEffect(() => {
+    // Let the page or sheet scroll without stepping a focused number input.
+    const releaseNumberOnWheel = (event: WheelEvent) => {
+      const input = event.target;
+      if (!event.ctrlKey && event.deltaY && input instanceof HTMLInputElement &&
+        input.type === "number" && input === document.activeElement) {
+        input.blur();
+      }
+    };
+
+    document.addEventListener("wheel", releaseNumberOnWheel, { capture: true, passive: true });
+    return () => document.removeEventListener("wheel", releaseNumberOnWheel, true);
+  }, []);
+
   return (
     <Suspense fallback={
       <div className="flex h-screen w-full items-center justify-center bg-[#0a0d11]">

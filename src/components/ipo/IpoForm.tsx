@@ -234,7 +234,6 @@ const IpoForm = ({
               step="1"
               placeholder="e.g. 15000"
               value={lotValueStr}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
               onChange={(event) => setLotValueStr(event.target.value)}
               required
             />
@@ -292,7 +291,6 @@ const IpoForm = ({
                           min="0"
                           step={field === "finalBankCredit" ? "0.01" : "1"}
                           placeholder="0"
-                          onWheel={(e) => (e.target as HTMLInputElement).blur()}
                           value={
                             !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
                               ? "0"
@@ -350,7 +348,6 @@ const IpoForm = ({
                         min="0"
                         step={field === "finalBankCredit" ? "0.01" : "1"}
                         placeholder="0"
-                        onWheel={(e) => (e.target as HTMLInputElement).blur()}
                         value={
                           !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
                             ? "0"

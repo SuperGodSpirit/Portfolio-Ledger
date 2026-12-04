@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { updatePersonalIpo } from "../../services/personalIpoService";
@@ -16,9 +16,13 @@ type Props = {
 
 const inputClass = "w-full min-w-0 rounded border border-ledger-line bg-[#151a20] px-2.5 py-2 text-white focus:border-ledger-primary focus:outline-none";
 const currency = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR" });
+const hasValidSaleNumbers = ({ shares, pricePerShare, charges }: PersonalIpoSale) =>
+  Number.isInteger(shares) && shares > 0 && Number.isFinite(pricePerShare) && pricePerShare > 0 &&
+  Number.isFinite(charges) && charges >= 0;
 
 const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const { ledgerUser } = useAuth();
+  const sharesFieldId = useId();
   const [applications, setApplications] = useState<DematApplicationDetail[]>([]);
   const [sales, setSales] = useState<PersonalIpoSale[]>([]);
   const [error, setError] = useState("");
@@ -37,6 +41,19 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const allottedShares = allottedAccounts.reduce((total, account) => total + getDematAllottedShares(account, ipo.lotSize), 0);
   const summary = summarizePersonalIpoSales(sales, ipo.pricePerShare);
   const sharesHeld = Math.max(0, allottedShares - summary.sharesSold);
+  const remainingShares = (accountId: string, entries: PersonalIpoSale[], exceptSaleId?: string) => {
+    const account = allottedAccounts.find((entry) => entry.id === accountId);
+    if (!account) return 0;
+    const otherShares = entries.reduce((total, entry) =>
+      entry.dematId === accountId && entry.id !== exceptSaleId ? total + Math.max(0, entry.shares) : total, 0);
+    return Math.max(0, getDematAllottedShares(account, ipo.lotSize) - otherShares);
+  };
+  const hasUnfinishedSale = (entries: PersonalIpoSale[]) => entries.some((entry) =>
+    !hasValidSaleNumbers(entry) || (!entry.date && !entry.id.startsWith("legacy-")) ||
+    entry.shares > remainingShares(entry.dematId, entries, entry.id));
+  const nextAvailableAccount = (entries: PersonalIpoSale[]) =>
+    allottedAccounts.find((account) => remainingShares(account.id, entries) > 0);
+  const unfinished = hasUnfinishedSale(sales);
 
   const updateAccount = (id: string, changes: Partial<DematApplicationDetail>) => {
     setApplications((current) => current.map((account) => account.id === id ? { ...account, ...changes } : account));
@@ -47,10 +64,12 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   };
 
   const addSale = () => {
-    const account = allottedAccounts.find((entry) =>
-      getDematAllottedShares(entry, ipo.lotSize) > sales.filter((sale) => sale.dematId === entry.id).reduce((total, sale) => total + sale.shares, 0));
-    if (!account) return;
-    setSales((current) => [...current, { id: crypto.randomUUID(), dematId: account.id, date: "", shares: 0, pricePerShare: 0, charges: 0 }]);
+    const id = crypto.randomUUID();
+    setSales((current) => {
+      if (hasUnfinishedSale(current)) return current;
+      const account = nextAvailableAccount(current);
+      return account ? [...current, { id, dematId: account.id, date: "", shares: 0, pricePerShare: 0, charges: 0 }] : current;
+    });
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -64,9 +83,7 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
 
     const soldByAccount = new Map<string, number>();
     for (const sale of sales) {
-      if (!Number.isInteger(sale.shares) || sale.shares < 1 ||
-        !Number.isFinite(sale.pricePerShare) || sale.pricePerShare <= 0 ||
-        !Number.isFinite(sale.charges) || sale.charges < 0) {
+      if (!hasValidSaleNumbers(sale)) {
         setError("Enter a positive whole number of shares, a valid sale price, and fees of zero or more.");
         return;
       }
@@ -135,36 +152,48 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
           <section className="space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-white">Sales and charges</h3>
-              {sharesHeld > 0 && (
-                <Button type="button" variant="secondary" onClick={addSale}><Plus className="mr-1 h-4 w-4" /> Add Sale</Button>
-              )}
+              <Button type="button" variant="secondary" onClick={addSale}
+                disabled={isSubmitting || unfinished || !nextAvailableAccount(sales)}>
+                <Plus className="mr-1 h-4 w-4" aria-hidden="true" /> Add Sale
+              </Button>
             </div>
+            {unfinished && <p className="text-xs text-ledger-gray">Finish the current sale before adding another.</p>}
             {sales.length === 0 && <p className="text-sm text-ledger-gray">Record a sale when you sell some or all of your shares.</p>}
-            {sales.map((sale) => (
-              <div key={sale.id} className="grid gap-2 rounded border border-ledger-line p-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
-                <label className="text-xs text-ledger-gray">
-                  Demat account
-                  <select className={inputClass} value={sale.dematId} onChange={(event) => updateSale(sale.id, { dematId: event.target.value })} required>
-                    {!allottedAccounts.some((account) => account.id === sale.dematId) && <option value={sale.dematId}>Account no longer allotted</option>}
-                    {allottedAccounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
-                  </select>
-                </label>
-                <label className="text-xs text-ledger-gray">Sale date
-                  <input className={inputClass} type="date" required={!sale.id.startsWith("legacy-")} value={sale.date} onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
-                </label>
-                <label className="text-xs text-ledger-gray">Shares sold
-                  <input className={inputClass} type="number" inputMode="numeric" min="1" step="1" required value={sale.shares || ""} onChange={(event) => updateSale(sale.id, { shares: Number(event.target.value) })} />
-                </label>
-                <label className="text-xs text-ledger-gray">Sale price per share (₹)
-                  <input className={inputClass} type="number" inputMode="decimal" min="0.01" step="0.01" required value={sale.pricePerShare || ""} onChange={(event) => updateSale(sale.id, { pricePerShare: Number(event.target.value) })} />
-                </label>
-                <label className="text-xs text-ledger-gray">Fees and Charges (₹)
-                  <input className={inputClass} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={sale.charges || ""} onChange={(event) => updateSale(sale.id, { charges: Number(event.target.value) })} />
-                </label>
-                <button type="button" className="self-end justify-self-end p-2 text-ledger-gray hover:text-ledger-red"
-                  onClick={() => setSales((current) => current.filter((entry) => entry.id !== sale.id))} aria-label="Remove sale"><Trash2 className="h-4 w-4" /></button>
-              </div>
-            ))}
+            {sales.map((sale) => {
+              const limit = remainingShares(sale.dematId, sales, sale.id);
+              const inputId = `${sharesFieldId}-${sale.id}`;
+              return (
+                <div key={sale.id} className="grid gap-2 rounded border border-ledger-line p-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
+                  <label className="text-xs text-ledger-gray">
+                    Demat account
+                    <select className={inputClass} value={sale.dematId} onChange={(event) => updateSale(sale.id, { dematId: event.target.value })} required>
+                      {!allottedAccounts.some((account) => account.id === sale.dematId) && <option value={sale.dematId}>Account no longer allotted</option>}
+                      {allottedAccounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="text-xs text-ledger-gray">Sale date
+                    <input className={inputClass} type="date" required={!sale.id.startsWith("legacy-")} value={sale.date} onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
+                  </label>
+                  <div className="min-w-0 text-xs text-ledger-gray">
+                    <label htmlFor={inputId}>Shares sold</label>
+                    <div className="flex items-stretch gap-2">
+                      <input id={inputId} className={inputClass} type="number" inputMode="numeric" min="1" max={limit} step="1" required
+                        value={sale.shares || ""} onChange={(event) => updateSale(sale.id, { shares: Number(event.target.value) })} />
+                      <Button type="button" variant="secondary" className="shrink-0 px-2.5"
+                        disabled={limit === 0 || isSubmitting} onClick={() => updateSale(sale.id, { shares: limit })}>Max</Button>
+                    </div>
+                  </div>
+                  <label className="text-xs text-ledger-gray">Sale price per share (₹)
+                    <input className={inputClass} type="number" inputMode="decimal" min="0.01" step="0.01" required value={sale.pricePerShare || ""} onChange={(event) => updateSale(sale.id, { pricePerShare: Number(event.target.value) })} />
+                  </label>
+                  <label className="text-xs text-ledger-gray">Fees and Charges (₹)
+                    <input className={inputClass} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={sale.charges || ""} onChange={(event) => updateSale(sale.id, { charges: Number(event.target.value) })} />
+                  </label>
+                  <button type="button" className="self-end justify-self-end p-2 text-ledger-gray hover:text-ledger-red"
+                    onClick={() => setSales((current) => current.filter((entry) => entry.id !== sale.id))} aria-label="Remove sale"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              );
+            })}
             <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded bg-black/25 p-3 text-sm text-ledger-gray [&>dd]:whitespace-nowrap [&>dd]:text-right">
               <dt>Shares held</dt><dd className="font-mono text-white">{sharesHeld}</dd>
               <dt>Gross sale proceeds</dt><dd className="font-mono text-white">{currency(summary.grossProceeds)}</dd>
