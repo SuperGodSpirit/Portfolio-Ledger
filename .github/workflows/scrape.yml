@@ -29,7 +29,7 @@ jobs:
       run: npm ci
       
     - name: Test scraper parsing
-        run: node --test scripts/scrape-ipos.test.js scripts/sync-ipo-catalog.test.js
+      run: node --test scripts/scrape-ipos.test.js scripts/sync-ipo-catalog.test.js
 
     - name: Run Scraper & AI Analysis
       working-directory: ./scripts
