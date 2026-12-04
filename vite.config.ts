@@ -34,6 +34,8 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // Let Netlify serve the Firebase helpers before the app shell.
+        navigateFallbackDenylist: [/^\/__\/auth(?:\/|$)/],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
         globIgnores: ["**/node_modules/**/*", "**/assets/{exceljs.min,PolarChart}-*.js"],
         runtimeCaching: [
