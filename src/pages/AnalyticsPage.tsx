@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, LineChart, Trophy, CalendarDays, BarChart2, PieChart as PieChartIcon } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, type PieLabelRenderProps } from "recharts";
 import { useAuth } from "../context/AuthContext";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { getIpos, filterIposForUser } from "../services/ipoService";
@@ -17,6 +17,33 @@ const titleByBasePath = {
   "/manager": "Manager Dashboard",
   "/viewer": "Viewer Dashboard",
 } as const;
+
+const renderPortfolioLabel = ({ cx, cy, outerRadius, startAngle, endAngle, name, value, fill }: PieLabelRenderProps) => {
+  const angle = -(startAngle + endAngle) * Math.PI / 360;
+  const horizontal = Math.cos(angle);
+  const vertical = Math.sin(angle);
+  const lineX = cx + (outerRadius + 12) * horizontal;
+  const lineY = cy + (outerRadius + 12) * vertical;
+  const isLeft = horizontal < 0;
+  const textX = lineX + (isLeft ? -4 : 4);
+
+  return (
+    <g>
+      <line
+        x1={cx + outerRadius * horizontal}
+        y1={cy + outerRadius * vertical}
+        x2={lineX}
+        y2={lineY}
+        stroke={fill}
+        strokeWidth={2}
+      />
+      <text x={textX} y={lineY - 2} textAnchor={isLeft ? "end" : "start"}>
+        <tspan fill="#c1cad6" fontSize={12}>{name}</tspan>
+        <tspan x={textX} dy={16} fill="white" fontSize={14} fontWeight={600}>{value}</tspan>
+      </text>
+    </g>
+  );
+};
 
 const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
   const { ledgerUser } = useAuth();
@@ -185,8 +212,8 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
   const solidCardClass = "rounded-xl border border-white/5 bg-[#101418] p-5 shadow-lg transition-all hover:border-white/10";
 
   const portfolioChartData = [
-    { name: 'Alpha IPOs', value: metrics.portfolioAlphaCount, color: '#3b82f6' }, // ledger-blue
-    { name: 'Beta IPOs', value: metrics.portfolioBetaCount, color: '#8b5cf6' } // violet
+    { name: "Alpha", value: metrics.portfolioAlphaCount, color: "#3b82f6" },
+    { name: "Beta", value: metrics.portfolioBetaCount, color: "#8b5cf6" },
   ].filter(d => d.value > 0);
 
   if (isLoading) return <Spinner label="Loading Analytics" />;
@@ -214,18 +241,20 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                 <p className="text-sm font-medium text-ledger-gray">No portfolio data to display.</p>
               </div>
             ) : (
-              <div className="flex w-full flex-col items-center gap-2">
-                <div aria-hidden="true" className="pointer-events-none h-[200px] w-full">
+              <div>
+                <div aria-hidden="true" className="pointer-events-none h-[220px] w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart accessibilityLayer={false}>
                       <Pie
                         data={portfolioChartData}
                         cx="50%"
                         cy="50%"
-                        innerRadius={60}
-                        outerRadius={80}
+                        innerRadius={54}
+                        outerRadius={72}
                         paddingAngle={5}
                         dataKey="value"
+                        label={renderPortfolioLabel}
+                        labelLine={false}
                         stroke="none"
                         isAnimationActive={false}
                       >
@@ -236,13 +265,9 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                     </PieChart>
                   </ResponsiveContainer>
                 </div>
-                <ul aria-label="IPO counts by portfolio" className="flex list-none flex-wrap justify-center gap-2">
+                <ul aria-label="IPO counts by portfolio" className="sr-only">
                   {portfolioChartData.map((entry) => (
-                    <li key={entry.name} className="flex items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm">
-                      <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
-                      <span className="text-ledger-gray">{entry.name}</span>
-                      <span className="font-medium tabular-nums text-white">{entry.value}</span>
-                    </li>
+                    <li key={entry.name}>{entry.name} {entry.value} {entry.value === 1 ? "IPO" : "IPOs"}</li>
                   ))}
                 </ul>
               </div>

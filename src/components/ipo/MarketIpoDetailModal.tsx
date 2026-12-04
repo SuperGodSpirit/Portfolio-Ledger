@@ -9,6 +9,9 @@ import { Loader2, UserCheck, Users } from "lucide-react";
 import IpoOutlookSection from "./IpoOutlookSection";
 import ApplyPersonalIpoModal from "./ApplyPersonalIpoModal";
 import { getTrueIpoStatus } from "../../utils/ipoUtils";
+import { useAuth } from "../../context/AuthContext";
+import { getPersonalIposForUser } from "../../services/personalIpoService";
+import type { PersonalIpoRecord } from "../../types/personal-ipo";
 
 type MarketIpoDetailModalProps = {
   ipo: MarketIpo | null;
@@ -20,10 +23,28 @@ type MarketIpoDetailModalProps = {
 
 const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: MarketIpoDetailModalProps) => {
   const navigate = useNavigate();
+  const { ledgerUser } = useAuth();
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>("");
   const [isPersonalApplyOpen, setIsPersonalApplyOpen] = useState(false);
+  const [personalIpos, setPersonalIpos] = useState<PersonalIpoRecord[]>([]);
+  const [isCheckingPersonal, setIsCheckingPersonal] = useState(false);
+  const [trackingError, setTrackingError] = useState(false);
+  const [personalRefresh, setPersonalRefresh] = useState(0);
+  const userId = ledgerUser?.uid;
+
+  useEffect(() => {
+    if (!isOpen || !userId) return;
+    let cancelled = false;
+    setIsCheckingPersonal(true);
+    setTrackingError(false);
+    getPersonalIposForUser(userId)
+      .then((records) => { if (!cancelled) setPersonalIpos(records); })
+      .catch(() => { if (!cancelled) setTrackingError(true); })
+      .finally(() => { if (!cancelled) setIsCheckingPersonal(false); });
+    return () => { cancelled = true; };
+  }, [isOpen, userId, personalRefresh]);
 
   useEffect(() => {
     if (isOpen && canApply) {
@@ -49,7 +70,7 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
     navigate(`${basePath}/ipos/add`, {
       state: {
         prefillIpoName: ipo.name,
-        prefillLotValue: ipo.priceBand ? parseFloat(ipo.priceBand.replace(/[^0-9.]/g, '')) : null,
+        prefillLotValue: priceVal && lotSize ? Math.round(priceVal * lotSize * 100) / 100 : null,
         prefillPortfolioId: portfolio.id,
         prefillPortfolioName: portfolio.name,
       }
@@ -59,7 +80,7 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
 
   const parsePrice = (str: string | null | undefined) => {
     if (!str || str === 'N/A' || str === '-') return null;
-    const match = str.match(/(\d+(\.\d+)?)/g);
+    const match = str.replace(/,/g, "").match(/(\d+(\.\d+)?)/g);
     if (match && match.length > 0) {
       return parseFloat(match[match.length - 1]); // take upper band
     }
@@ -68,6 +89,8 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
 
   const priceVal = parsePrice(ipo.priceBand);
   const gmpVal = parsePrice(ipo.gmp);
+  const lotSize = Number(ipo.lotSize?.replace(/,/g, "").match(/^\s*\d+/)?.[0]) || undefined;
+  const trackedIpo = personalIpos.find((record) => record.marketIpoId === ipo.id);
   
   let estListing = 'N/A';
   let percentage = '';
@@ -177,13 +200,16 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
               </p>
             </div>
 
+            {trackedIpo && !isCheckingPersonal && !trackingError && <p className="text-xs text-ledger-green">Already tracked in your personal ledger</p>}
+            {trackingError && <p role="alert" className="text-xs text-ledger-amber">Could not check your ledger. Close and reopen this IPO to retry.</p>}
             <Button
               type="button"
               onClick={() => setIsPersonalApplyOpen(true)}
+              disabled={isCheckingPersonal || trackingError || !userId}
               className="w-full bg-ledger-primary hover:bg-ledger-primary/90 text-white font-medium"
             >
               <UserCheck className="h-4 w-4 mr-2" />
-              {trueStatus === 'active' ? "I Applied (Personal Demat)" : "Log Personal Application"}
+              {isCheckingPersonal ? "Checking your ledger…" : trackedIpo ? "Edit Personal Application" : trueStatus === 'active' ? "I Applied (Personal Demat)" : "Log Personal Application"}
             </Button>
 
             {canApply && trueStatus === 'active' && (
@@ -228,10 +254,13 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
         <ApplyPersonalIpoModal
           isOpen={isPersonalApplyOpen}
           onClose={() => setIsPersonalApplyOpen(false)}
+          onSuccess={() => setPersonalRefresh((count) => count + 1)}
+          existingIpo={trackedIpo}
           prefill={{
             ipoName: ipo.name,
             pricePerShare: priceVal || 0,
-            lotSize: priceVal && ipo.minInvestment ? (Math.round(parseFloat(ipo.minInvestment.replace(/[^0-9.]/g, '')) / priceVal) || 1) : 1,
+            lotSize,
+            listingDate: ipo.listingDate && /\d/.test(ipo.listingDate) ? ipo.listingDate : undefined,
             marketIpoId: ipo.id,
           }}
         />

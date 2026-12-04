@@ -3,12 +3,12 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import type { IpoFormValues, IpoMemberEntry, IpoStatus } from "../../types/ipo";
 import type { Portfolio, PortfolioId, PortfolioMember } from "../../types/portfolio";
 import Button from "../ui/Button";
-import { calculateIpoSettlement } from "../../utils/calculationEngine";
+import { calculateIpoSettlement, getGroupIpoStage } from "../../utils/calculationEngine";
 import SettlementPreview from "./SettlementPreview";
 
 type IpoFormProps = {
   portfolios: Portfolio[];
-  initialValues?: IpoFormValues;
+  initialValues?: Partial<IpoFormValues>;
   submitLabel: string;
   isSubmitting: boolean;
   onSubmit: (values: IpoFormValues) => Promise<void>;
@@ -37,7 +37,7 @@ const createEntriesForPortfolio = (
           allottedLots: existingEntry?.allottedLots ?? emptyMemberFields.allottedLots,
           appliedAmount: existingEntry?.appliedAmount ?? emptyMemberFields.appliedAmount,
           allottedAmount: existingEntry?.allottedAmount ?? emptyMemberFields.allottedAmount,
-          finalBankCredit: existingEntry?.finalBankCredit ?? emptyMemberFields.finalBankCredit,
+          finalBankCredit: existingEntry?.finalBankCredit ?? null,
         },
       ];
     }),
@@ -59,6 +59,7 @@ const IpoForm = ({
     initialValues?.portfolioId ?? defaultPortfolioId,
   );
   const [allotmentDate, setAllotmentDate] = useState(initialValues?.allotmentDate ?? "");
+  const [allotmentRecorded, setAllotmentRecorded] = useState(initialValues?.allotmentRecorded ?? !!initialValues?.memberEntries);
   const [status] = useState<IpoStatus>(initialValues?.status ?? "active");
   const [lotValueStr, setLotValueStr] = useState<string>(
     initialValues?.lotValue !== undefined && initialValues?.lotValue !== null
@@ -78,7 +79,7 @@ const IpoForm = ({
   }, [initialValues?.memberEntries, initialValues?.lockedPsr, selectedPortfolio]);
 
   const computedMemberEntries = useMemo(() => {
-    const lv = isLegacy ? 0 : parseInt(lotValueStr, 10) || 0;
+    const lv = isLegacy ? 0 : Number(lotValueStr) || 0;
     return Object.fromEntries(
       Object.entries(memberEntries).map(([code, entry]) => {
         if (isLegacy) {
@@ -88,7 +89,7 @@ const IpoForm = ({
               ...entry,
               appliedAmount: entry.appliedAmount || 0,
               allottedAmount: entry.allottedAmount || 0,
-              finalBankCredit: entry.finalBankCredit || 0,
+              finalBankCredit: entry.finalBankCredit ?? null,
             },
           ];
         }
@@ -99,7 +100,7 @@ const IpoForm = ({
             appliedAmount: (entry.appliedLots || 0) * lv,
             allottedAmount: (entry.allottedLots || 0) * lv,
             finalBankCredit:
-              (entry.allottedLots ?? 0) <= 0 && !isLegacy ? 0 : entry.finalBankCredit || 0,
+              (entry.allottedLots ?? 0) <= 0 ? 0 : entry.finalBankCredit ?? null,
           },
         ];
       }),
@@ -112,9 +113,14 @@ const IpoForm = ({
     return calculateIpoSettlement(
       computedMemberEntries, 
       membersToUse, 
-      initialValues?.calculationSnapshot?.settlementInstructions
+      initialValues?.calculationSnapshot?.settlementInstructions,
+      allotmentRecorded,
     );
-  }, [computedMemberEntries, selectedPortfolio, initialValues]);
+  }, [computedMemberEntries, selectedPortfolio, initialValues, allotmentRecorded]);
+
+  const stage = getGroupIpoStage(computedMemberEntries, allotmentRecorded);
+  const hasSettledPayments = initialValues?.calculationSnapshot?.settlementInstructions.some((instruction) => instruction.status === "settled");
+  const wouldHideSettledPayments = hasSettledPayments && stage !== "Ready to settle";
 
   const hasLotError = useMemo(() => {
     if (isLegacy) return false;
@@ -143,17 +149,17 @@ const IpoForm = ({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    if (!selectedPortfolio || hasLotError) {
+    if (!selectedPortfolio || hasLotError || wouldHideSettledPayments) {
       return;
     }
 
-    const finalLotValue = isLegacy ? null : (parseInt(lotValueStr, 10) || 0);
+    const finalLotValue = isLegacy ? null : (Number(lotValueStr) || 0);
 
     // Sanitize undefined lots back to 0 just to be safe for saving
     const sanitizedEntries = Object.fromEntries(
       Object.entries(computedMemberEntries).map(([k, v]) => [
         k,
-        { ...v, appliedLots: v.appliedLots ?? 0, allottedLots: v.allottedLots ?? 0, finalBankCredit: v.finalBankCredit ?? 0 }
+        { ...v, appliedLots: v.appliedLots ?? 0, allottedLots: v.allottedLots ?? 0 }
       ])
     );
 
@@ -161,8 +167,10 @@ const IpoForm = ({
       ipoName: ipoName.trim(),
       portfolioId: selectedPortfolio.id,
       portfolioName: selectedPortfolio.name,
+      ...(initialValues?.psrVersionId ? { psrVersionId: initialValues.psrVersionId } : {}),
       lockedPsr: initialValues?.lockedPsr || selectedPortfolio.members,
       allotmentDate,
+      allotmentRecorded,
       lotValue: finalLotValue,
       status,
       memberEntries: sanitizedEntries,
@@ -197,6 +205,7 @@ const IpoForm = ({
             className="h-11 w-full rounded border border-ledger-line bg-[#101418] px-3 text-white outline-none transition focus:border-ledger-green"
             value={portfolioId}
             onChange={(event) => setPortfolioId(event.target.value as PortfolioId)}
+            disabled={!!initialValues?.memberEntries}
             required
           >
             {portfolios.map((portfolio) => (
@@ -214,7 +223,6 @@ const IpoForm = ({
             type="date"
             value={allotmentDate}
             onChange={(event) => setAllotmentDate(event.target.value)}
-            required
           />
         </label>
 
@@ -230,8 +238,8 @@ const IpoForm = ({
             <input
               className="hide-spin-button h-11 w-full rounded border border-ledger-line bg-[#101418] px-3 text-white outline-none transition focus:border-ledger-green"
               type="number"
-              min="0"
-              step="1"
+              min="0.01"
+              step="0.01"
               placeholder="e.g. 15000"
               value={lotValueStr}
               onWheel={(e) => (e.target as HTMLInputElement).blur()}
@@ -263,7 +271,7 @@ const IpoForm = ({
                 <th className="py-3 pr-4 font-semibold">Member</th>
                 <th className="px-4 py-3 font-semibold">{isLegacy ? "Applied Amount" : "Applied Lots"}</th>
                 <th className="px-4 py-3 font-semibold">{isLegacy ? "Allotted Amount" : "Allotted Lots"}</th>
-                <th className="px-4 py-3 font-semibold">Bank Credit</th>
+                <th className="px-4 py-3 font-semibold">Net Sale Proceeds (₹)</th>
               </tr>
             </thead>
             <tbody>
@@ -291,7 +299,7 @@ const IpoForm = ({
                           type="number"
                           min="0"
                           step={field === "finalBankCredit" ? "0.01" : "1"}
-                          placeholder="0"
+                          placeholder={field === "finalBankCredit" ? "Awaiting sale" : "0"}
                           onWheel={(e) => (e.target as HTMLInputElement).blur()}
                           value={
                             !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
@@ -305,7 +313,7 @@ const IpoForm = ({
                             (isLegacy && field !== "finalBankCredit") ||
                             (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                           }
-                          required={!isLegacy || field === "finalBankCredit"}
+                          aria-label={`${entry.memberName} ${field === "finalBankCredit" ? "sale proceeds in rupees" : field}`}
                         />
                       </td>
                     ))}
@@ -333,7 +341,7 @@ const IpoForm = ({
                     <div key={field}>
                       <label className="block text-xs text-[#8793a3] uppercase tracking-wider mb-2">
                         {field === "finalBankCredit" 
-                          ? "Bank Credit" 
+                          ? "Net Sale Proceeds (₹)"
                           : isLegacy 
                             ? (field === "appliedAmount" ? "Applied Amount" : "Allotted Amount")
                             : (field === "appliedLots" ? "Applied Lots" : "Allotted Lots")}
@@ -349,7 +357,7 @@ const IpoForm = ({
                         type="number"
                         min="0"
                         step={field === "finalBankCredit" ? "0.01" : "1"}
-                        placeholder="0"
+                        placeholder={field === "finalBankCredit" ? "Awaiting sale" : "0"}
                         onWheel={(e) => (e.target as HTMLInputElement).blur()}
                         value={
                           !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
@@ -363,7 +371,7 @@ const IpoForm = ({
                           (isLegacy && field !== "finalBankCredit") ||
                           (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                         }
-                        required={!isLegacy || field === "finalBankCredit"}
+                        aria-label={`${entry.memberName} ${field === "finalBankCredit" ? "sale proceeds in rupees" : field}`}
                       />
                     </div>
                   ))}
@@ -440,7 +448,24 @@ const IpoForm = ({
         )}
       </section>
 
-      {!hasLotError && calculationSnapshot ? (
+      <section className="space-y-2 rounded border border-ledger-line bg-ledger-panel p-4">
+        <label className="flex items-center gap-2 text-sm text-white">
+          <input type="checkbox" checked={allotmentRecorded} onChange={(event) => setAllotmentRecorded(event.target.checked)} />
+          All allotment results recorded
+        </label>
+        <p className="text-sm text-ledger-gray">{stage}</p>
+        {initialValues?.memberEntries && !initialValues.lockedPsr && (
+          <p className="text-sm text-ledger-gray">This older record has no saved profit-sharing ratio. The preview uses the portfolio’s current split.</p>
+        )}
+        {stage === "Awaiting sale proceeds" && (
+          <p className="text-sm text-ledger-gray">Enter net sale proceeds for each allotted member once all their shares are sold.</p>
+        )}
+        {wouldHideSettledPayments && (
+          <p role="alert" className="text-sm text-red-300">This IPO has settled payments. Keep the allotment confirmed and the sale proceeds recorded.</p>
+        )}
+      </section>
+
+      {!hasLotError && calculationSnapshot && stage === "Ready to settle" ? (
         <SettlementPreview snapshot={calculationSnapshot} />
       ) : hasLotError ? (
         <div className="rounded border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
@@ -452,7 +477,7 @@ const IpoForm = ({
         <p className="text-[11px] text-[#8793a3] max-w-xl text-right">
           Data entered into Portfolio Ledger is stored for record-keeping and analytical purposes only. Portfolio Ledger does not recommend, solicit, broker, or facilitate securities transactions.
         </p>
-        <Button type="submit" disabled={isSubmitting || portfolios.length === 0 || hasLotError}>
+        <Button type="submit" disabled={isSubmitting || portfolios.length === 0 || hasLotError || wouldHideSettledPayments}>
           <Save className="h-4 w-4" aria-hidden="true" />
           {isSubmitting ? "Saving" : submitLabel}
         </Button>

@@ -9,7 +9,7 @@ import {
   exportPersonalRealizedGains,
 } from "../../services/personalIpoService";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
-import { getPersonalIpoAllottedShares, isRealizedPersonalIpo } from "../../utils/personalIpoCalculations";
+import { getDematApplications, getPersonalIpoAllottedShares, getPersonalIpoPendingAmount, getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
 import Button from "../ui/Button";
 import Spinner from "../ui/Spinner";
 import ApplyPersonalIpoModal from "../ipo/ApplyPersonalIpoModal";
@@ -38,6 +38,7 @@ const PersonalLedgerSection = ({
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [selectedIpoForResult, setSelectedIpoForResult] = useState<PersonalIpoRecord | null>(null);
+  const [selectedIpoForEdit, setSelectedIpoForEdit] = useState<PersonalIpoRecord | null>(null);
   const [isExporting, setIsExporting] = useState(false);
 
   const fetchPersonalIpos = async () => {
@@ -62,34 +63,34 @@ const PersonalLedgerSection = ({
     let totalBlocked = 0;
     let totalApplications = 0;
     let totalAllottedDemats = 0;
-    let totalAppliedDemats = 0;
+    let totalResolvedDemats = 0;
     let activeCount = 0;
     let closedCount = 0;
 
     ipos.forEach((ipo) => {
       totalProfit += ipo.netProfit || 0;
       totalApplications += 1;
-      totalAppliedDemats += ipo.applicationsCount || 1;
       totalAllottedDemats += ipo.allottedCount || 0;
+      totalResolvedDemats += getDematApplications(ipo).filter((app) => app.result !== "pending").length;
+      totalBlocked += getPersonalIpoPendingAmount(ipo);
 
       if (ipo.status === "applied" || ipo.status === "allotted") {
         activeCount++;
-        totalBlocked += ipo.totalBlockedAmount || 0;
       } else {
         closedCount++;
       }
     });
 
     const winRate =
-      totalAppliedDemats > 0
-        ? Math.round((totalAllottedDemats / totalAppliedDemats) * 100)
+      totalResolvedDemats > 0
+        ? Math.round((totalAllottedDemats / totalResolvedDemats) * 100)
         : 0;
 
     return {
       totalProfit,
       totalBlocked,
       totalApplications,
-      totalAppliedDemats,
+      totalResolvedDemats,
       totalAllottedDemats,
       winRate,
       activeCount,
@@ -108,7 +109,7 @@ const PersonalLedgerSection = ({
     const formatted = Math.abs(amount).toLocaleString("en-IN", {
       style: "currency",
       currency: "INR",
-      maximumFractionDigits: 0,
+      maximumFractionDigits: 2,
     });
     const str = isPositive ? `+${formatted}` : isNegative ? `-${formatted}` : formatted;
     return formatStealthMoney(str);
@@ -159,6 +160,7 @@ const PersonalLedgerSection = ({
                 <CountUp
                   start={0}
                   end={metrics.totalProfit}
+                  decimals={2}
                   duration={0.6}
                   formattingFn={(val) => formatPL(val)}
                 />
@@ -166,7 +168,7 @@ const PersonalLedgerSection = ({
             </div>
           </div>
           <span className="mt-4 text-[11px] text-ledger-gray">
-            Net listing gains across individual Demat accounts
+            Realized gains after selling charges
           </span>
         </div>
 
@@ -180,7 +182,7 @@ const PersonalLedgerSection = ({
             {metrics.winRate}%
           </div>
           <span className="mt-2 block text-xs text-ledger-gray">
-            {metrics.totalAllottedDemats} allotted of {metrics.totalAppliedDemats} Demat applications
+            {metrics.totalAllottedDemats} allotted of {metrics.totalResolvedDemats} decided applications
           </span>
         </div>
 
@@ -306,14 +308,20 @@ const PersonalLedgerSection = ({
             </thead>
             <tbody role="rowgroup" className="max-xl:block max-xl:space-y-3 xl:divide-y xl:divide-ledger-line/50">
               {filteredIpos.map((ipo) => {
-                const allottedCost = getPersonalIpoAllottedShares(ipo) * ipo.pricePerShare;
+                const allottedShares = getPersonalIpoAllottedShares(ipo);
+                const allottedCost = allottedShares * ipo.pricePerShare;
+                const sales = summarizePersonalIpoSales(getPersonalIpoSales(ipo), ipo.pricePerShare);
+                const sharesHeld = Math.max(0, allottedShares - sales.sharesSold);
+                const nextAction = ipo.status === "applied" ? "Check allotment" : ipo.status === "allotted" ? "Record sale" : "View or update results";
                 return (
                   <tr key={ipo.id} role="row" className="transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
                     <td role="cell" className="col-span-2 px-4 py-3.5 max-xl:p-0">
                       <span className="font-semibold text-white block">{ipo.ipoName}</span>
-                      <span className="text-[10px] text-ledger-gray">
-                        {ipo.allotmentDate ? `Allotment: ${ipo.allotmentDate}` : "Date N/A"}
-                      </span>
+                      {(ipo.status === "applied" ? ipo.allotmentDate : ipo.listingDate) && (
+                        <span className="text-xs text-ledger-gray">
+                          {ipo.status === "applied" ? `Allotment: ${ipo.allotmentDate}` : `Listing: ${ipo.listingDate}`}
+                        </span>
+                      )}
                     </td>
                     <td role="cell" className="px-4 py-3.5 font-mono uppercase text-ledger-gray max-xl:p-0">
                       <span aria-hidden="true" className="mb-1 block font-sans normal-case xl:hidden">Category</span>
@@ -327,14 +335,14 @@ const PersonalLedgerSection = ({
                     </td>
                     <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Blocked (₹)</span>
-                      {formatStealthMoney(`₹${ipo.totalBlockedAmount.toLocaleString("en-IN")}`)}
+                      {formatStealthMoney(`₹${getPersonalIpoPendingAmount(ipo).toLocaleString("en-IN")}`)}
                     </td>
                     <td role="cell" className="px-4 py-3.5 max-xl:p-0">
                       <span aria-hidden="true" className="mb-1 block text-ledger-gray xl:hidden">Status</span>
                       {ipo.status === "applied" && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium">
                           <Clock className="h-3 w-3" />
-                          Applied
+                          Results pending
                         </span>
                       )}
                       {ipo.status === "allotted" && (
@@ -355,6 +363,7 @@ const PersonalLedgerSection = ({
                           Not Allotted
                         </span>
                       )}
+                      {sharesHeld > 0 && <span className="mt-1 block text-xs text-ledger-gray">{sharesHeld} shares held</span>}
                     </td>
                     <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Allotted Cost</span>
@@ -378,9 +387,17 @@ const PersonalLedgerSection = ({
                           <button
                             type="button"
                             onClick={() => setSelectedIpoForResult(ipo)}
-                            className="rounded p-1.5 text-ledger-blue transition hover:bg-white/5 max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
-                            title="Update Allotment & Listing Gain"
-                            aria-label={`Update allotment and listing gain for ${ipo.ipoName}`}
+                            className="rounded px-2 py-1.5 text-xs text-ledger-blue transition hover:bg-white/5"
+                            aria-label={`${nextAction} for ${ipo.ipoName}`}
+                          >
+                            {nextAction}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedIpoForEdit(ipo)}
+                            className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-white"
+                            title="Edit Application"
+                            aria-label={`Edit application for ${ipo.ipoName}`}
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
@@ -408,8 +425,12 @@ const PersonalLedgerSection = ({
 
       {/* Modals */}
       <ApplyPersonalIpoModal
-        isOpen={isApplyModalOpen}
-        onClose={() => setIsApplyModalOpen(false)}
+        isOpen={isApplyModalOpen || !!selectedIpoForEdit}
+        existingIpo={selectedIpoForEdit}
+        onClose={() => {
+          setIsApplyModalOpen(false);
+          setSelectedIpoForEdit(null);
+        }}
         onSuccess={() => {
           void fetchPersonalIpos();
           onDataChange?.();

@@ -17,10 +17,11 @@ import type { PortfolioId } from "../types/portfolio";
 import type { LedgerUser } from "../types/user";
 import { createAuditLog } from "./auditService";
 import { notificationSender } from "./notificationSender";
+import { calculateIpoSettlement } from "../utils/calculationEngine";
 
 const getIpoCacheKeys = (uid: string) => ({
-  data: `ipos_cache_${uid}`,
-  time: `ipos_cache_time_${uid}`
+  data: `ipos_cache_v2_${uid}`,
+  time: `ipos_cache_time_v2_${uid}`
 });
 const CACHE_DURATION_MS = 1000 * 60 * 60; // 1 hour
 
@@ -30,33 +31,52 @@ const clearIpoCache = (uid: string) => {
   sessionStorage.removeItem(keys.time);
 };
 
-const mapIpoDocument = (ipoId: string, data: Partial<IpoRecord>): IpoRecord => ({
-  id: ipoId,
-  ipoName: data.ipoName ?? "",
-  portfolioId: data.portfolioId as PortfolioId,
-  portfolioName: data.portfolioName ?? "",
-  allotmentDate: data.allotmentDate ?? "",
-  lotValue: data.lotValue ?? null,
-  memberEntries: data.memberEntries ?? {},
-  status: data.status ?? "active",
-  createdByUid: data.createdByUid ?? "",
-  createdByName: data.createdByName ?? "",
-  createdAt: data.createdAt ?? null,
-  updatedAt: data.updatedAt ?? null,
-  calculationSnapshot: data.calculationSnapshot ? {
-    ...data.calculationSnapshot,
-    settlementInstructions: (data.calculationSnapshot.settlementInstructions || []).map(inst => ({
-      ...inst,
-      id: inst.id || `${inst.from}-${inst.to}-${inst.amount}`, // fallback ID
-      status: inst.status || "pending",
-      settledAt: inst.settledAt || null,
-    }))
-  } : {
-    totalProfitLoss: 0,
-    memberEntitlements: [],
-    settlementInstructions: [],
-  },
-});
+const mapIpoDocument = (ipoId: string, data: Partial<IpoRecord>): IpoRecord => {
+  const storedEntries = data.memberEntries ?? {};
+  const instructions = data.calculationSnapshot?.settlementInstructions ?? [];
+  // Older forms stored a missing sale as zero. Preserve completed payments and recorded proceeds.
+  const legacyMissingSale = data.allotmentRecorded === undefined &&
+    Object.values(storedEntries).some((entry) => entry.allottedAmount > 0) &&
+    Object.values(storedEntries).every((entry) => !entry.finalBankCredit) &&
+    !instructions.some((instruction) => instruction.status === "settled");
+  const memberEntries = legacyMissingSale
+    ? Object.fromEntries(Object.entries(storedEntries).map(([key, entry]) => [
+        key, entry.allottedAmount > 0 ? { ...entry, finalBankCredit: null } : entry,
+      ]))
+    : storedEntries;
+  const calculationSnapshot = legacyMissingSale
+    ? calculateIpoSettlement(memberEntries, [])
+    : {
+        totalProfitLoss: 0,
+        memberEntitlements: [],
+        ...data.calculationSnapshot,
+        settlementInstructions: instructions.map((instruction) => ({
+          ...instruction,
+          id: instruction.id || `${instruction.from}-${instruction.to}-${instruction.amount}`,
+          status: instruction.status || "pending",
+          settledAt: instruction.settledAt || null,
+        })),
+      };
+
+  return {
+    id: ipoId,
+    ipoName: data.ipoName ?? "",
+    portfolioId: data.portfolioId as PortfolioId,
+    portfolioName: data.portfolioName ?? "",
+    psrVersionId: data.psrVersionId,
+    lockedPsr: data.lockedPsr?.length ? data.lockedPsr : undefined,
+    allotmentDate: data.allotmentDate ?? "",
+    allotmentRecorded: data.allotmentRecorded,
+    lotValue: data.lotValue ?? null,
+    memberEntries,
+    status: data.status ?? "active",
+    createdByUid: data.createdByUid ?? "",
+    createdByName: data.createdByName ?? "",
+    createdAt: data.createdAt ?? null,
+    updatedAt: data.updatedAt ?? null,
+    calculationSnapshot,
+  };
+};
 
 
 export const createIpo = async (values: IpoFormValues, user: LedgerUser) => {

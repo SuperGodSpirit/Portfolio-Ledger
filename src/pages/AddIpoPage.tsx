@@ -38,7 +38,7 @@ const AddIpoPage = ({ basePath }: AddIpoPageProps) => {
 
   const initialValues: Partial<IpoFormValues> | undefined = prefillState ? {
     ipoName: prefillState.prefillIpoName || "",
-    lotValue: prefillState.prefillLotValue || 0,
+    lotValue: prefillState.prefillLotValue || undefined,
     portfolioId: prefillState.prefillPortfolioId as PortfolioId,
     portfolioName: prefillState.prefillPortfolioName || "",
     status: "active",
@@ -91,7 +91,7 @@ const AddIpoPage = ({ basePath }: AddIpoPageProps) => {
       ) : null}
       <IpoForm
         portfolios={portfolios}
-        initialValues={initialValues as IpoFormValues}
+        initialValues={initialValues}
         submitLabel="Create IPO"
         isSubmitting={isSubmitting}
         onSubmit={handleSubmit}

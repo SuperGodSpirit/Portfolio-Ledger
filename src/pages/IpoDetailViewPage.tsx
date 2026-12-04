@@ -8,7 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { getIpoById, updateSettlementStatus } from "../services/ipoService";
 import type { IpoRecord } from "../types/ipo";
-import { calculateIpoSettlement } from "../utils/calculationEngine";
+import { calculateIpoSettlement, getGroupIpoStage } from "../utils/calculationEngine";
 import { getPortfolioById } from "../services/portfolioService";
 import { getAuditLogsForIpo } from "../services/auditService";
 import type { AuditLog } from "../types/audit";
@@ -124,6 +124,9 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
     );
   }
 
+  const groupStage = getGroupIpoStage(ipo.memberEntries, ipo.allotmentRecorded ?? true);
+  const showSettlement = groupStage === "Ready to settle";
+
   return (
     <DashboardLayout title={titleByBasePath[basePath]} subtitle="IPO Details">
       <div className="mb-6 flex items-center justify-between">
@@ -196,7 +199,7 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
                         {(entry.allottedAmount || 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })}
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-white">
-                        {(entry.finalBankCredit || 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })}
+                        {entry.finalBankCredit?.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }) ?? "Awaiting sale"}
                       </td>
                     </tr>
                   );
@@ -243,7 +246,7 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
                   <div className="pt-3 border-t border-ledger-line/50">
                     <div className="text-xs text-[#8793a3] uppercase tracking-wider mb-1">Bank Credit</div>
                     <div className="text-sm font-semibold text-white">
-                      {(entry.finalBankCredit || 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })}
+                      {entry.finalBankCredit?.toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }) ?? "Awaiting sale"}
                     </div>
                   </div>
                 </div>
@@ -252,12 +255,12 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
           </div>
         </section>
 
-        {snapshotToDisplay && (
+        {showSettlement && snapshotToDisplay ? (
           <SettlementPreview 
             snapshot={snapshotToDisplay} 
             onToggleSettlement={basePath !== "/viewer" ? handleToggleSettlement : undefined} 
           />
-        )}
+        ) : <p className="rounded border border-ledger-line bg-ledger-panel p-4 text-sm text-ledger-gray">{groupStage}</p>}
 
         <section className="rounded border border-ledger-line bg-ledger-panel p-5">
           <h3 className="mb-4 text-base font-semibold text-white">Recent Activity</h3>

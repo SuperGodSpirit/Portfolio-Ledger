@@ -78,3 +78,8 @@ export const createPsrVersion = async (
     await setDoc(doc(psrRef, nextVersion), newVersion);
     return nextVersion;
 };
+
+export const getPsrVersionMembers = async (portfolioId: PortfolioId, versionId: string): Promise<PortfolioMember[] | undefined> => {
+    const snapshot = await getDoc(doc(db, "portfolios", portfolioId, "psrVersions", versionId));
+    return snapshot.exists() ? (snapshot.data() as PsrVersion).members : undefined;
+};
