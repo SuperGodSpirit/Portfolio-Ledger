@@ -36,16 +36,18 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
   useEffect(() => {
     const loadData = async () => {
       if (!ipoId) return;
+      setIsLoading(true);
+      setError(null);
       try {
-        const data = await getIpoById(ipoId);
+        const data = await getIpoById(ipoId, ledgerUser?.role);
         setIpo(data);
         if (data) {
-          const p = await getPortfolioById(data.portfolioId);
+          const p = await getPortfolioById(data.portfolioId, ledgerUser?.role === "viewer");
           setPortfolio(p);
-        }
-        if (ledgerUser) {
-          const logs = await getAuditLogsForIpo(ipoId, ledgerUser);
-          setAuditLogs(logs);
+          if (ledgerUser) {
+            const logs = await getAuditLogsForIpo(ipoId, ledgerUser, data.portfolioId);
+            setAuditLogs(logs);
+          }
         }
       } catch (err) {
         setError("Unable to load IPO details.");

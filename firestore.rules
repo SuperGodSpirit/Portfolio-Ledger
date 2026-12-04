@@ -20,7 +20,11 @@ service cloud.firestore {
     // 3. Is the user active?
     function isActiveUser() {
       let user = getUserData();
-      return isAuthenticated() && (user.get('status', '') == 'active' || user.get('active', true) == true);
+      let status = user.get('status', '');
+      return isAuthenticated() && (
+        status == 'active' ||
+        (status == '' && user.get('active', false) == true)
+      );
     }
 
     // 4. Is the user an owner or manager?
@@ -29,13 +33,22 @@ service cloud.firestore {
       return role == 'owner' || role == 'manager';
     }
 
+    // 4b. Is the user strictly the owner?
+    function isOwner() {
+      let role = getUserData().get('role', '');
+      return role == 'owner';
+    }
+
     // 5. Check if user has explicit access to a specific portfolio
     function hasPortfolioAccess(portfolioId) {
       let user = getUserData();
-      let hasDynamicAccess = user.get('portfolios', []).hasAny([portfolioId]);
-      let hasLegacyAlpha = portfolioId == 'portfolioAlpha' && (user.get('portfolioAlpha', false) == true || user.get('PortfolioAlpha', false) == true);
-      let hasLegacyBeta = portfolioId == 'portfolioBeta' && (user.get('portfolioBeta', false) == true || user.get('PortfolioBeta', false) == true);
-      return hasDynamicAccess || hasLegacyAlpha || hasLegacyBeta;
+      return userPortfolios(user).hasAny([portfolioId]);
+    }
+
+    function userPortfolios(user) {
+      let alpha = user.get('portfolioAlpha', false) == true || user.get('PortfolioAlpha', false) == true;
+      let beta = user.get('portfolioBeta', false) == true || user.get('PortfolioBeta', false) == true;
+      return user.get('portfolios', (alpha ? ['portfolioAlpha'] : []).concat(beta ? ['portfolioBeta'] : []));
     }
 
     // ==========================================
@@ -47,15 +60,24 @@ service cloud.firestore {
         && request.auth.uid == userId 
         && request.resource.data.role == 'viewer'
         && request.resource.data.status == 'pending'
-        && request.resource.data.portfolios.size() == 0;
+        && request.resource.data.portfolios is list
+        && request.resource.data.portfolios.size() == 0
+        && !request.resource.data.keys().hasAny([
+          'active', 'portfolioAlpha', 'PortfolioAlpha', 'portfolioBeta', 'PortfolioBeta'
+        ]);
       allow update: if isActiveUser() && (
-        isOwnerOrManager() || 
-        (request.auth.uid == userId && 
-         request.resource.data.role == resource.data.role && 
-         request.resource.data.status == resource.data.status && 
-         request.resource.data.portfolios == resource.data.portfolios)
+        isOwner() ||
+        (isOwnerOrManager() && resource.data.get('role', '').lower() in ['viewer', 'guest'] &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'portfolios', 'updatedAt']) &&
+         request.resource.data.get('status', '') in ['', 'pending', 'active', 'deactivated'] &&
+         (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['portfolios']) ||
+          request.resource.data.portfolios is list)) ||
+        (request.auth.uid == userId &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+           'notificationTokens', 'notifications', 'lastReadNotificationAt'
+         ]))
       );
-      allow delete: if isActiveUser() && isOwnerOrManager();
+      allow delete: if isActiveUser() && isOwner();
     }
 
     // ==========================================
@@ -95,6 +117,24 @@ service cloud.firestore {
     }
 
     // ==========================================
+    // PERSONAL IPOS COLLECTION
+    // ==========================================
+    match /personal_ipos/{ipoId} {
+      // Owner can read all personal IPOs; normal users can ONLY read their own
+      allow read: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
+
+      // Users can only create their own records
+      allow create: if isActiveUser() && request.resource.data.userId == request.auth.uid;
+
+      // Owner can update/delete any; normal users can only update/delete their own (without reassigning userId)
+      allow update: if isActiveUser() && (
+        isOwner() ||
+        (resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId)
+      );
+      allow delete: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
+    }
+
+    // ==========================================
     // MARKET IPOS COLLECTION
     // ==========================================
     match /market_ipos/{ipoId} {
@@ -129,11 +169,20 @@ service cloud.firestore {
       allow read: if isActiveUser() && (
         isOwnerOrManager() || 
         hasPortfolioAccess(resource.data.portfolioId) || 
-        (resource.data.entityType == 'system' && resource.data.userUid == request.auth.uid)
+        (resource.data.entityType == 'system' && resource.data.userUid == request.auth.uid) ||
+        (resource.data.entityType == 'personal_ipo' && (isOwner() || resource.data.userUid == request.auth.uid))
       );
-      allow create: if isActiveUser() && (
-        isOwnerOrManager() || 
-        (request.resource.data.entityType == 'system' && request.resource.data.userUid == request.auth.uid)
+      allow create: if (isActiveUser() && (
+        isOwnerOrManager() ||
+        (request.resource.data.entityType == 'system' && request.resource.data.userUid == request.auth.uid) ||
+        (request.resource.data.entityType == 'personal_ipo' && request.resource.data.userUid == request.auth.uid)
+      )) || (isAuthenticated() &&
+        getUserData().get('status', '') == 'pending' &&
+        request.resource.data.eventType == 'terms_accepted' &&
+        request.resource.data.entityType == 'system' &&
+        request.resource.data.entityId == request.auth.uid &&
+        request.resource.data.userUid == request.auth.uid &&
+        !request.resource.data.keys().hasAny(['portfolioId'])
       );
       allow update, delete: if false; 
     }

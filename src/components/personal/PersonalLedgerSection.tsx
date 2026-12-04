@@ -1,0 +1,424 @@
+import { useState, useEffect, useMemo } from "react";
+import { Plus, Download, CheckCircle2, XCircle, Clock, Trash2, Edit3, Layers, Wallet, TrendingUp, AlertCircle, FileSpreadsheet } from "lucide-react";
+import CountUp from "react-countup";
+import { useAuth } from "../../context/AuthContext";
+import { useStealth } from "../../context/StealthContext";
+import {
+  getPersonalIposForUser,
+  deletePersonalIpo,
+  exportPersonalRealizedGains,
+} from "../../services/personalIpoService";
+import type { PersonalIpoRecord } from "../../types/personal-ipo";
+import { getPersonalIpoAllottedShares, isRealizedPersonalIpo } from "../../utils/personalIpoCalculations";
+import Button from "../ui/Button";
+import Spinner from "../ui/Spinner";
+import ApplyPersonalIpoModal from "../ipo/ApplyPersonalIpoModal";
+import PersonalIpoResultModal from "../ipo/PersonalIpoResultModal";
+
+type PersonalLedgerSectionProps = {
+  targetUserId?: string;
+  targetUserName?: string;
+  readOnly?: boolean;
+  onDataChange?: () => void;
+};
+
+const PersonalLedgerSection = ({
+  targetUserId,
+  targetUserName,
+  readOnly = false,
+  onDataChange,
+}: PersonalLedgerSectionProps) => {
+  const { ledgerUser } = useAuth();
+  const { isStealthMode, formatStealthMoney, formatStealthName } = useStealth();
+  const activeUserId = targetUserId || ledgerUser?.uid;
+  const isSelf = activeUserId === ledgerUser?.uid;
+
+  const [ipos, setIpos] = useState<PersonalIpoRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [filterStatus, setFilterStatus] = useState<string>("all");
+  const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
+  const [selectedIpoForResult, setSelectedIpoForResult] = useState<PersonalIpoRecord | null>(null);
+  const [isExporting, setIsExporting] = useState(false);
+
+  const fetchPersonalIpos = async () => {
+    if (!activeUserId) return;
+    try {
+      setIsLoading(true);
+      const data = await getPersonalIposForUser(activeUserId);
+      setIpos(data);
+    } catch (err) {
+      console.error("Failed to fetch personal IPOs", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void fetchPersonalIpos();
+  }, [activeUserId]);
+
+  const metrics = useMemo(() => {
+    let totalProfit = 0;
+    let totalBlocked = 0;
+    let totalApplications = 0;
+    let totalAllottedDemats = 0;
+    let totalAppliedDemats = 0;
+    let activeCount = 0;
+    let closedCount = 0;
+
+    ipos.forEach((ipo) => {
+      totalProfit += ipo.netProfit || 0;
+      totalApplications += 1;
+      totalAppliedDemats += ipo.applicationsCount || 1;
+      totalAllottedDemats += ipo.allottedCount || 0;
+
+      if (ipo.status === "applied" || ipo.status === "allotted") {
+        activeCount++;
+        totalBlocked += ipo.totalBlockedAmount || 0;
+      } else {
+        closedCount++;
+      }
+    });
+
+    const winRate =
+      totalAppliedDemats > 0
+        ? Math.round((totalAllottedDemats / totalAppliedDemats) * 100)
+        : 0;
+
+    return {
+      totalProfit,
+      totalBlocked,
+      totalApplications,
+      totalAppliedDemats,
+      totalAllottedDemats,
+      winRate,
+      activeCount,
+      closedCount,
+    };
+  }, [ipos]);
+
+  const filteredIpos = useMemo(() => {
+    if (filterStatus === "all") return ipos;
+    return ipos.filter((i) => i.status === filterStatus);
+  }, [ipos, filterStatus]);
+
+  const formatPL = (amount: number) => {
+    const isPositive = amount > 0;
+    const isNegative = amount < 0;
+    const formatted = Math.abs(amount).toLocaleString("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    });
+    const str = isPositive ? `+${formatted}` : isNegative ? `-${formatted}` : formatted;
+    return formatStealthMoney(str);
+  };
+
+  const getPLColorClass = (pl: number) => {
+    if (pl > 0) return "text-ledger-green";
+    if (pl < 0) return "text-ledger-red";
+    return "text-white";
+  };
+
+  const handleExportTax = async () => {
+    if (!ledgerUser) return;
+    try {
+      setIsExporting(true);
+      await exportPersonalRealizedGains(ledgerUser, ipos);
+    } catch (e) {
+      console.error("Failed to export realized gains", e);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleDelete = async (ipo: PersonalIpoRecord) => {
+    if (!ledgerUser) return;
+    if (window.confirm(`Are you sure you want to delete "${ipo.ipoName}"?`)) {
+      await deletePersonalIpo(ipo.id, ledgerUser, ipo.ipoName);
+      setIpos((prev) => prev.filter((i) => i.id !== ipo.id));
+      onDataChange?.();
+    }
+  };
+
+  const solidCardClass =
+    "rounded-xl border border-ledger-line bg-[#12171c] p-5 transition-colors hover:border-[#374151]";
+
+  return (
+    <div className="space-y-6">
+      {/* Metric Cards */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Total Personal Profit */}
+        <div className="rounded-2xl border border-ledger-line bg-[#0a0d11] p-6 relative overflow-hidden flex flex-col justify-between">
+          <div>
+            <span className="text-xs font-semibold uppercase tracking-wider text-ledger-gray">
+              {isSelf ? "My Personal Profit" : `${formatStealthName(targetUserName || "User")}'s Personal Profit`}
+            </span>
+            <div className={`mt-2 font-mono text-3xl sm:text-4xl font-bold tracking-tight ${getPLColorClass(metrics.totalProfit)}`}>
+              {metrics.totalProfit === 0 ? "₹0" : (
+                <CountUp
+                  start={0}
+                  end={metrics.totalProfit}
+                  duration={0.6}
+                  formattingFn={(val) => formatPL(val)}
+                />
+              )}
+            </div>
+          </div>
+          <span className="mt-4 text-[11px] text-ledger-gray">
+            Net listing gains across individual Demat accounts
+          </span>
+        </div>
+
+        {/* Allotment Success Rate */}
+        <div className={solidCardClass}>
+          <div className="flex items-center justify-between text-xs text-ledger-gray uppercase tracking-wider">
+            <span>Allotment Win Rate</span>
+            <TrendingUp className="h-4 w-4 text-ledger-blue" />
+          </div>
+          <div className="mt-3 font-mono text-3xl font-bold text-white">
+            {metrics.winRate}%
+          </div>
+          <span className="mt-2 block text-xs text-ledger-gray">
+            {metrics.totalAllottedDemats} allotted of {metrics.totalAppliedDemats} Demat applications
+          </span>
+        </div>
+
+        {/* Blocked / Active Capital */}
+        <div className={solidCardClass}>
+          <div className="flex items-center justify-between text-xs text-ledger-gray uppercase tracking-wider">
+            <span>Currently Blocked</span>
+            <Wallet className="h-4 w-4 text-ledger-amber" />
+          </div>
+          <div className="mt-3 font-mono text-2xl font-bold text-white">
+            {formatStealthMoney(`₹${metrics.totalBlocked.toLocaleString("en-IN")}`)}
+          </div>
+          <span className="mt-2 block text-xs text-ledger-gray">
+            Across {metrics.activeCount} active IPO applications
+          </span>
+        </div>
+
+        {/* Demat Applications Count */}
+        <div className={solidCardClass}>
+          <div className="flex items-center justify-between text-xs text-ledger-gray uppercase tracking-wider">
+            <span>Total Logged IPOs</span>
+            <Layers className="h-4 w-4 text-ledger-primary" />
+          </div>
+          <div className="mt-3 font-mono text-3xl font-bold text-white">
+            {metrics.totalApplications}
+          </div>
+          <span className="mt-2 block text-xs text-ledger-gray">
+            {metrics.closedCount} listed / closed, {metrics.activeCount} pending
+          </span>
+        </div>
+      </div>
+
+      {/* Action Bar & Filters */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-ledger-line pb-4">
+        {/* Status Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-1.5 bg-[#0e1318] p-1 rounded-lg border border-ledger-line">
+          {[
+            { id: "all", label: "All" },
+            { id: "applied", label: "Applied" },
+            { id: "allotted", label: "Allotted" },
+            { id: "closed", label: "Closed / Listed" },
+            { id: "not_allotted", label: "Not Allotted" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setFilterStatus(tab.id)}
+              className={`px-3 py-1.5 rounded text-xs font-medium transition ${
+                filterStatus === tab.id
+                  ? "bg-ledger-primary text-white shadow-sm"
+                  : "text-ledger-gray hover:text-white"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Right Actions */}
+        <div className="flex items-center gap-2.5">
+          {ipos.some(isRealizedPersonalIpo) && isSelf && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={handleExportTax}
+              disabled={isExporting}
+              className="!py-1.5 !px-3 !text-xs !border-white/10"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 mr-1.5 text-ledger-green" />
+              {isExporting ? "Generating..." : "Realized Gains Report"}
+            </Button>
+          )}
+
+          {!readOnly && isSelf && (
+            <Button
+              type="button"
+              onClick={() => setIsApplyModalOpen(true)}
+              className="!py-1.5 !px-3.5 !text-xs bg-ledger-blue hover:bg-ledger-blue/90 text-white"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Record Application
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* Applications Table / Cards */}
+      {isLoading ? (
+        <div className="flex justify-center p-12">
+          <Spinner label="Loading personal IPOs..." />
+        </div>
+      ) : filteredIpos.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-ledger-line bg-[#0e1318] p-10 text-center">
+          <Layers className="h-10 w-10 text-ledger-gray/40 mx-auto mb-3" />
+          <p className="text-sm font-medium text-white mb-1">No personal IPO applications found</p>
+          <p className="text-xs text-ledger-gray max-w-sm mx-auto mb-4">
+            Record your personal Demat applications, track allotment results for each account, and log your listing profits.
+          </p>
+          {!readOnly && isSelf && (
+            <Button
+              type="button"
+              onClick={() => setIsApplyModalOpen(true)}
+              className="!py-1.5 !px-4 !text-xs"
+            >
+              <Plus className="h-3.5 w-3.5 mr-1.5" />
+              Record First Application
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="overflow-x-auto rounded-xl border border-ledger-line bg-[#0e1318]">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#12171d] text-ledger-gray uppercase font-semibold border-b border-ledger-line">
+              <tr>
+                <th className="py-3 px-4">IPO Name</th>
+                <th className="py-3 px-4">Category</th>
+                <th className="py-3 px-4">Demats Applied</th>
+                <th className="py-3 px-4">Blocked (₹)</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4">Allotted Cost</th>
+                <th className="py-3 px-4">Personal Profit</th>
+                {!readOnly && <th className="py-3 px-4 text-right">Actions</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-ledger-line/50">
+              {filteredIpos.map((ipo) => {
+                const allottedCost = getPersonalIpoAllottedShares(ipo) * ipo.pricePerShare;
+                return (
+                  <tr key={ipo.id} className="hover:bg-white/[0.02] transition">
+                    <td className="py-3.5 px-4">
+                      <span className="font-semibold text-white block">{ipo.ipoName}</span>
+                      <span className="text-[10px] text-ledger-gray">
+                        {ipo.allotmentDate ? `Allotment: ${ipo.allotmentDate}` : "Date N/A"}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 uppercase text-ledger-gray font-mono">
+                      {ipo.category}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-white">
+                      <span className="px-2 py-0.5 rounded bg-white/5 border border-white/5">
+                        {ipo.applicationsCount} {ipo.applicationsCount === 1 ? "Demat" : "Demats"}
+                      </span>
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-ledger-gray">
+                      {formatStealthMoney(`₹${ipo.totalBlockedAmount.toLocaleString("en-IN")}`)}
+                    </td>
+                    <td className="py-3.5 px-4">
+                      {ipo.status === "applied" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium">
+                          <Clock className="h-3 w-3" />
+                          Applied
+                        </span>
+                      )}
+                      {ipo.status === "allotted" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/10 text-ledger-blue border border-blue-500/20 text-[11px] font-medium">
+                          <CheckCircle2 className="h-3 w-3" />
+                          {ipo.allottedCount} Allotted
+                        </span>
+                      )}
+                      {ipo.status === "closed" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-green-500/10 text-ledger-green border border-green-500/20 text-[11px] font-medium">
+                          <CheckCircle2 className="h-3 w-3" />
+                          Closed / Listed
+                        </span>
+                      )}
+                      {ipo.status === "not_allotted" && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-500/10 text-ledger-gray border border-white/10 text-[11px] font-medium">
+                          <XCircle className="h-3 w-3" />
+                          Not Allotted
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono text-ledger-gray">
+                      {ipo.allottedCount > 0
+                        ? formatStealthMoney(`₹${allottedCost.toLocaleString("en-IN")}`)
+                        : "—"}
+                    </td>
+                    <td className="py-3.5 px-4 font-mono font-semibold">
+                      {ipo.status === "not_allotted" ? (
+                        <span className="text-ledger-gray">₹0</span>
+                      ) : (
+                        <span className={getPLColorClass(ipo.netProfit)}>
+                          {formatPL(ipo.netProfit)}
+                        </span>
+                      )}
+                    </td>
+                    {!readOnly && (
+                      <td className="py-3.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedIpoForResult(ipo)}
+                            className="p-1.5 rounded hover:bg-white/5 text-ledger-blue transition"
+                            title="Update Allotment & Listing Gain"
+                          >
+                            <Edit3 className="h-4 w-4" />
+                          </button>
+                          {isSelf && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(ipo)}
+                              className="p-1.5 rounded hover:bg-white/5 text-ledger-gray hover:text-ledger-red transition"
+                              title="Delete Record"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* Modals */}
+      <ApplyPersonalIpoModal
+        isOpen={isApplyModalOpen}
+        onClose={() => setIsApplyModalOpen(false)}
+        onSuccess={() => {
+          void fetchPersonalIpos();
+          onDataChange?.();
+        }}
+      />
+
+      <PersonalIpoResultModal
+        isOpen={!!selectedIpoForResult}
+        onClose={() => setSelectedIpoForResult(null)}
+        ipo={selectedIpoForResult}
+        onSuccess={() => {
+          void fetchPersonalIpos();
+          onDataChange?.();
+        }}
+      />
+    </div>
+  );
+};
+
+export default PersonalLedgerSection;

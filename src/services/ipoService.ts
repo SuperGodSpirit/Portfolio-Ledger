@@ -3,7 +3,9 @@ import {
   collection,
   doc,
   getDoc,
+  getDocFromServer,
   getDocs,
+  getDocsFromServer,
   orderBy,
   query,
   serverTimestamp,
@@ -207,8 +209,9 @@ export const updateSettlementStatus = async (
   clearIpoCache(user.uid);
 };
 
-export const getIpoById = async (ipoId: string): Promise<IpoRecord | null> => {
-  const snapshot = await getDoc(doc(db, "ipos", ipoId));
+export const getIpoById = async (ipoId: string, role?: LedgerUser["role"]): Promise<IpoRecord | null> => {
+  const ref = doc(db, "ipos", ipoId);
+  const snapshot = await (role === "viewer" ? getDocFromServer(ref) : getDoc(ref));
 
   if (!snapshot.exists()) {
     return null;
@@ -218,12 +221,13 @@ export const getIpoById = async (ipoId: string): Promise<IpoRecord | null> => {
 };
 
 export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
+  const canReadAll = user.role === "owner" || user.role === "manager";
   const keys = getIpoCacheKeys(user.uid);
   const now = Date.now();
   const cachedTime = sessionStorage.getItem(keys.time);
   const cachedData = sessionStorage.getItem(keys.data);
 
-  if (cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
+  if (canReadAll && cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
     try {
       return JSON.parse(cachedData) as IpoRecord[];
     } catch (e) {
@@ -233,7 +237,7 @@ export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
 
   let iposQuery;
 
-  if (user.role === "owner" || user.role === "manager") {
+  if (canReadAll) {
     iposQuery = query(collection(db, "ipos"));
   } else {
     const allowedPortfolios: string[] = user.portfolios ? [...user.portfolios] : [];
@@ -246,7 +250,7 @@ export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
     iposQuery = query(collection(db, "ipos"), where("portfolioId", "in", allowedPortfolios));
   }
 
-  const snapshot = await getDocs(iposQuery);
+  const snapshot = await (canReadAll ? getDocs(iposQuery) : getDocsFromServer(iposQuery));
 
   const records = snapshot.docs.map((ipoDoc) =>
     mapIpoDocument(ipoDoc.id, ipoDoc.data() as Partial<IpoRecord>),
@@ -263,8 +267,10 @@ export const getIpos = async (user: LedgerUser): Promise<IpoRecord[]> => {
     return timeB - timeA;
   });
 
-  sessionStorage.setItem(keys.data, JSON.stringify(sortedRecords));
-  sessionStorage.setItem(keys.time, now.toString());
+  if (canReadAll) {
+    sessionStorage.setItem(keys.data, JSON.stringify(sortedRecords));
+    sessionStorage.setItem(keys.time, now.toString());
+  }
 
   return sortedRecords;
 };

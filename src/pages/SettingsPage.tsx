@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
+import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
 import { updateNotificationPreferences, requestNotificationPermission } from "../services/notificationService";
 import type { NotificationPreferences } from "../types/user";
@@ -57,7 +58,7 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ basePath }) => {
   };
 
   return (
-    <DashboardLayout title="Settings" subtitle="Manage your preferences">
+    <DashboardLayout title="Settings" subtitle="Manage your preferences" headerRight={<AppVersion />}>
       <div className="flex flex-col h-full max-w-4xl mx-auto space-y-6">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Settings</h1>

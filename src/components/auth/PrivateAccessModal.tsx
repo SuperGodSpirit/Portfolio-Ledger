@@ -65,7 +65,7 @@ const PrivateAccessModal = ({ isOpen, onClose }: PrivateAccessModalProps) => {
         </div>
 
         <p className="mb-6 text-sm text-[#8793a3]">
-          This ledger operates as a managed private system. New accounts require manual approval from an administrator.
+          Create an account to request access to your personal IPO ledger. An administrator must approve your account. Shared portfolio access is assigned separately.
         </p>
 
         <form onSubmit={handleSubmit} className="space-y-4">

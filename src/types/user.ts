@@ -13,6 +13,7 @@ export interface NotificationPreferences {
 export type LedgerUser = {
   uid: string;
   name: string;
+  email?: string;
   role: UserRole;
   status: UserStatus;
   portfolios: string[];

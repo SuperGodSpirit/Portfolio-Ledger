@@ -1,4 +1,4 @@
-import { addDoc, collection, getDocs, orderBy, query, serverTimestamp, Timestamp, where } from "firebase/firestore";
+import { addDoc, collection, getDocs, orderBy, query, serverTimestamp, Timestamp, where, getDocsFromServer } from "firebase/firestore";
 import { db } from "../config/firebase";
 import type { AuditLog } from "../types/audit";
 import type { LedgerUser } from "../types/user";
@@ -98,7 +98,11 @@ export const getAuditLogs = async (user: LedgerUser): Promise<AuditLog[]> => {
   return sortedLogs;
 };
 
-export const getAuditLogsForIpo = async (ipoId: string, user: LedgerUser): Promise<AuditLog[]> => {
+export const getAuditLogsForIpo = async (
+  ipoId: string,
+  user: LedgerUser,
+  portfolioId: string
+): Promise<AuditLog[]> => {
   const mapDoc = (doc: any) => {
     const data = doc.data();
     return {
@@ -114,26 +118,14 @@ export const getAuditLogsForIpo = async (ipoId: string, user: LedgerUser): Promi
     } as AuditLog;
   };
 
-  // Direct query to avoid fetching all logs. No orderBy to avoid requiring a composite index.
-  const logsQuery = query(
-    collection(db, "audit_logs"),
-    where("entityId", "==", ipoId)
-  );
+  const canReadAll = user.role === "owner" || user.role === "manager";
+  const auditLogs = collection(db, "audit_logs");
+  const matchingIpo = where("entityId", "==", ipoId);
+  const logsQuery = canReadAll
+    ? query(auditLogs, matchingIpo)
+    : query(auditLogs, matchingIpo, where("portfolioId", "==", portfolioId));
 
-  const snapshot = await getDocs(logsQuery);
-  const logs = snapshot.docs.map(mapDoc);
-  const sortedLogs = logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-
-  if (user.role === "owner" || user.role === "manager") {
-    return sortedLogs;
-  }
-
-  const allowedPortfolios: string[] = [];
-  if (user.portfolioAlpha) allowedPortfolios.push("portfolioAlpha");
-  if (user.portfolioBeta) allowedPortfolios.push("portfolioBeta");
-
-  return sortedLogs.filter(log => 
-    (log.portfolioId && allowedPortfolios.includes(log.portfolioId)) || 
-    (log.entityType === "system" && log.userUid === user.uid)
-  );
+  const snapshot = await (canReadAll ? getDocs(logsQuery) : getDocsFromServer(logsQuery));
+  return snapshot.docs.map(mapDoc)
+    .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 };

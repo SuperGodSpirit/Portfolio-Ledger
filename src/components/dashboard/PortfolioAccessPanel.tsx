@@ -1,5 +1,6 @@
 import { useAuth } from "../../context/AuthContext";
-import { getPortfolios } from "../../services/portfolioService";
+import { useStealth } from "../../context/StealthContext";
+import { getPortfoliosForUser } from "../../services/portfolioService";
 import { Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Portfolio } from "../../types/portfolio";
@@ -11,20 +12,6 @@ const getAvatarColor = (name: string) => {
   ];
   const index = name.charCodeAt(0) % colors.length;
   return colors[index];
-};
-
-const formatPL = (amount: number) => {
-  const isPositive = amount > 0;
-  const isNegative = amount < 0;
-  const formatted = Math.abs(amount).toLocaleString("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 0,
-  });
-
-  if (isPositive) return `+${formatted}`;
-  if (isNegative) return `-${formatted}`;
-  return formatted;
 };
 
 const getPLColorClass = (pl: number) => {
@@ -43,21 +30,36 @@ const PortfolioAccessPanel = ({
   userPortfolioProfits?: Record<string, number> 
 }) => {
   const { ledgerUser } = useAuth();
+  const { formatStealthMoney, formatStealthName } = useStealth();
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
 
+  const formatPL = (amount: number) => {
+    const isPositive = amount > 0;
+    const isNegative = amount < 0;
+    const formatted = Math.abs(amount).toLocaleString("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0,
+    });
+
+    const str = isPositive ? `+${formatted}` : isNegative ? `-${formatted}` : formatted;
+    return formatStealthMoney(str);
+  };
+
   useEffect(() => {
-    void getPortfolios().then(setPortfolios);
-  }, []);
-  
-  const canManage = ledgerUser?.role === "owner" || ledgerUser?.role === "manager";
+    let cancelled = false;
+    setPortfolios([]);
+    if (ledgerUser) {
+      void getPortfoliosForUser(ledgerUser).then((assigned) => {
+        if (!cancelled) setPortfolios(assigned);
+      }).catch((error) => {
+        if (!cancelled) console.error("Unable to load portfolio access.", error);
+      });
+    }
+    return () => { cancelled = true; };
+  }, [ledgerUser]);
 
-  const allPortfolios = portfolios.map((fp) => ({
-    ...fp,
-    enabled: ledgerUser?.portfolios?.includes(fp.id) || (fp.id === "portfolioAlpha" && ledgerUser?.portfolioAlpha) || (fp.id === "portfolioBeta" && ledgerUser?.portfolioBeta),
-  }));
-
-  const visiblePortfolios = (canManage ? allPortfolios : allPortfolios.filter((p) => p.enabled))
-    .filter(p => p.status !== "archived");
+  const visiblePortfolios = portfolios.filter((portfolio) => portfolio.status !== "archived");
 
   if (visiblePortfolios.length === 0) return null;
 
@@ -95,18 +97,19 @@ const PortfolioAccessPanel = ({
                 Allocation
               </h4>
               <ul className="space-y-2">
-                {portfolio.members.map((member: any) => {
+                {portfolio.members.map((member: any, idx: number) => {
                   const percentage = totalRatio > 0 ? (member.ratio / totalRatio) * 100 : 0;
                   const displayValue = percentage % 1 === 0 ? percentage.toFixed(0) : percentage.toFixed(2);
                   const avatarTheme = getAvatarColor(member.name);
+                  const displayName = member.name === ledgerUser?.name ? `${member.name} (You)` : formatStealthName(member.name, idx);
                   
                   return (
                     <li key={member.code} className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${avatarTheme}`}>
-                          {member.name.charAt(0).toUpperCase()}
+                          {displayName.charAt(0).toUpperCase()}
                         </div>
-                        <span className="text-xs font-medium text-white">{member.name}</span>
+                        <span className="text-xs font-medium text-white">{displayName}</span>
                       </div>
                       <span className="font-mono text-xs font-semibold text-ledger-gray">{displayValue}%</span>
                     </li>

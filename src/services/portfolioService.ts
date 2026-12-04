@@ -3,6 +3,7 @@ import {
     collection,
     doc,
     getDoc,
+    getDocFromServer,
     getDocs,
     orderBy,
     query,
@@ -13,6 +14,7 @@ import {
 } from "firebase/firestore";
 import { db } from "../config/firebase";
 import type { Portfolio, PortfolioId, PortfolioMember, PsrVersion } from "../types/portfolio";
+import type { LedgerUser } from "../types/user";
 
 export const getPortfolios = async (): Promise<Portfolio[]> => {
     const portfoliosQuery = query(
@@ -33,9 +35,9 @@ export const getPortfolios = async (): Promise<Portfolio[]> => {
     });
 };
 
-export const getPortfolioById = async (portfolioId: PortfolioId): Promise<Portfolio | null> => {
+export const getPortfolioById = async (portfolioId: PortfolioId, requireServer = false): Promise<Portfolio | null> => {
     const portfolioRef = doc(db, "portfolios", portfolioId);
-    const snapshot = await getDoc(portfolioRef);
+    const snapshot = await (requireServer ? getDocFromServer(portfolioRef) : getDoc(portfolioRef));
     if (!snapshot.exists()) return null;
     const data = snapshot.data() as Omit<Portfolio, "id">;
     return {
@@ -44,6 +46,16 @@ export const getPortfolioById = async (portfolioId: PortfolioId): Promise<Portfo
         createdAt: data.createdAt ?? null,
         updatedAt: data.updatedAt ?? null,
     };
+};
+
+export const getPortfoliosForUser = async (user: LedgerUser): Promise<Portfolio[]> => {
+    if (user.role === "owner" || user.role === "manager") {
+        return getPortfolios();
+    }
+
+    const assigned = await Promise.all(user.portfolios.map((id) => getPortfolioById(id, true)));
+    return assigned.filter((portfolio): portfolio is Portfolio => portfolio !== null)
+        .sort((a, b) => a.name.localeCompare(b.name));
 };
 
 export const createPsrVersion = async (

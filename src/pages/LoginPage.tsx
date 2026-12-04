@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import PrivateAccessModal from "../components/auth/PrivateAccessModal";
 import Button from "../components/ui/Button";
+import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
 import { useLoading } from "../context/LoadingContext";
 import AuthLayout from "../layouts/AuthLayout";
@@ -136,8 +137,8 @@ const LoginPage = () => {
         <p className="text-[11px] leading-relaxed text-ledger-muted">
           Portfolio Ledger is an informational portfolio tracking and analytics platform and does not provide investment, legal, tax, accounting, or financial advice.
         </p>
-        <div className="flex items-center justify-between text-[10px] text-ledger-muted/80 pt-2">
-          <span>Version {__APP_VERSION__}</span>
+        <div className="flex items-center justify-between gap-3 pt-2 text-[11px] text-ledger-gray">
+          <AppVersion />
           <span>© 2026 Portfolio Ledger</span>
         </div>
       </div>

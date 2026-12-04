@@ -10,6 +10,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -36,9 +37,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [ledgerUser, setLedgerUser] = useState<LedgerUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const isRegistering = useRef(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      if (isRegistering.current) return;
       setIsLoading(true);
       setError(null);
       setFirebaseUser(currentUser);
@@ -79,7 +82,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const cred = await signInWithEmailAndPassword(auth, email, password);
     try {
       const profile = await getLedgerUser(cred.user.uid);
-      if (profile && (profile.status === "active" || (profile as any).active === true)) {
+      if (profile?.status === "active") {
         createAuditLog({
           eventType: "user_login",
           entityType: "system",
@@ -95,7 +98,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const logout = useCallback(async () => {
-    if (ledgerUser && (ledgerUser.status === "active" || (ledgerUser as any).active === true)) {
+    if (ledgerUser?.status === "active") {
       createAuditLog({
         eventType: "user_logout",
         entityType: "system",
@@ -110,6 +113,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const register = useCallback(async (name: string, email: string, password: string, termsVersion?: string, privacyVersion?: string) => {
     setError(null);
+    setIsLoading(true);
+    isRegistering.current = true;
     try {
       const { createUserWithEmailAndPassword } = await import("firebase/auth");
       const { doc, setDoc, serverTimestamp } = await import("firebase/firestore");
@@ -141,11 +146,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         description: `Accepted Terms v${termsVersion || "1.0"} and Privacy Policy v${privacyVersion || "1.0"}`,
       }).catch(e => console.error("Failed to log terms acceptance", e));
 
-      // We don't automatically log them into a dashboard yet since status is pending, 
-      // but onAuthStateChanged will pick up the user.
+      setLedgerUser(await getLedgerUser(cred.user.uid));
+      setFirebaseUser(cred.user);
     } catch (e: any) {
       console.error("Registration failed", e);
       throw new Error(e.message || "Registration failed");
+    } finally {
+      isRegistering.current = false;
+      setIsLoading(false);
     }
   }, []);
 

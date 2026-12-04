@@ -8,7 +8,7 @@
   [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](#)
   [![Firebase](https://img.shields.io/badge/Firebase-FFCA28?style=for-the-badge&logo=firebase&logoColor=white)](#)
   
-  [![Version](https://img.shields.io/badge/Version-2.1.0--EnhancedDevControls-blue?style=for-the-badge)](#)
+  [![Version](https://img.shields.io/badge/Version-2.3.0-blue?style=for-the-badge)](#)
 </div>
 
 <br />

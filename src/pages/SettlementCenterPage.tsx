@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { filterIposForUser, getIpos, updateSettlementStatus } from "../services/ipoService";
 import type { IpoRecord, SettlementInstruction } from "../types/ipo";
-import { getPortfolios } from "../services/portfolioService";
+import { getPortfoliosForUser } from "../services/portfolioService";
 import type { Portfolio } from "../types/portfolio";
 
 type SettlementCenterPageProps = {
@@ -40,7 +40,7 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
     const loadData = async () => {
       try {
         if (!ledgerUser) return;
-        const [allIpos, allPortfolios] = await Promise.all([getIpos(ledgerUser), getPortfolios()]);
+        const [allIpos, allPortfolios] = await Promise.all([getIpos(ledgerUser), getPortfoliosForUser(ledgerUser)]);
         const userIpos = filterIposForUser(allIpos, ledgerUser);
         setIpos(userIpos);
         setPortfolios(allPortfolios);

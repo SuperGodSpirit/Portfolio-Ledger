@@ -5,6 +5,7 @@ import type { LedgerUser } from "../../types/user";
 import type { Portfolio } from "../../types/portfolio";
 import { notificationSender } from "../../services/notificationSender";
 import { getPortfolios } from "../../services/portfolioService";
+import { getAssignedPortfolioIds } from "../../services/userService";
 import Spinner from "../ui/Spinner";
 import { ShieldAlert, UserX, CheckCircle, Clock } from "lucide-react";
 
@@ -29,7 +30,7 @@ const UserManagement = () => {
                     name: data.name,
                     role: data.role,
                     status: data.status || (data.active !== false ? "active" : "deactivated"),
-                    portfolios: data.portfolios || [],
+                    portfolios: getAssignedPortfolioIds(data),
                 } as LedgerUser;
             });
 

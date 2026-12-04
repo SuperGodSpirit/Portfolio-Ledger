@@ -3,6 +3,7 @@ import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import Button from "../components/ui/Button";
+import AppVersion from "../components/ui/AppVersion";
 import RoleBadge from "../components/dashboard/RoleBadge";
 import { useSessionTimeout } from "../hooks/useSessionTimeout";
 import SessionTimeoutModal from "../components/ui/SessionTimeoutModal";
@@ -84,7 +85,13 @@ const DashboardLayout = ({
             {ledgerUser && <NotificationBell basePath={basePath} />}
             {ledgerUser && (
               <div className="relative z-50" ref={menuRef}>
-                <Button type="button" variant="secondary" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  aria-label="Navigation menu"
+                  aria-expanded={isMenuOpen}
+                  onClick={() => setIsMenuOpen(!isMenuOpen)}
+                >
                   <Menu className="h-4 w-4" />
                   <span className="hidden sm:inline">Menu</span>
                 </Button>
@@ -110,8 +117,9 @@ const DashboardLayout = ({
                         </NavLink>
                       ))}
                     </nav>
-                    <div className="mt-4 border-t border-ledger-line pt-3 text-center">
-                      <p className="text-[10px] uppercase tracking-widest text-[#8793a3]">Portfolio Ledger v{__APP_VERSION__}</p>
+                    <div className="mt-2 flex items-center justify-between gap-2 border-t border-ledger-line px-3 pb-1 pt-3">
+                      <span className="text-xs text-ledger-gray">Portfolio Ledger</span>
+                      <AppVersion />
                     </div>
                   </div>
                 )}

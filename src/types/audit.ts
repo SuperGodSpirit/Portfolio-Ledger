@@ -9,12 +9,13 @@ export type AuditEventType =
   | "user_login"
   | "user_logout"
   | "report_exported"
-  | "terms_accepted";
+  | "terms_accepted"
+  | "personal_ipo";
 
 export type AuditLog = {
   id: string;
   eventType: AuditEventType;
-  entityType: "ipo" | "settlement" | "system" | "psr" | "report";
+  entityType: "ipo" | "settlement" | "system" | "psr" | "report" | "personal_ipo";
   entityId: string;
   userUid: string;
   userName: string;

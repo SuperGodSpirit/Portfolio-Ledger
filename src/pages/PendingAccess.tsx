@@ -1,13 +1,21 @@
-import React from "react";
+import Spinner from "../components/ui/Spinner";
 import { Lock, Search, Users, Shield } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { Navigate } from "react-router-dom";
 
 const PendingAccess = () => {
-    const { firebaseUser, logout } = useAuth();
+    const { firebaseUser, ledgerUser, isLoading, logout } = useAuth();
+
+    if (isLoading) {
+        return <Spinner label="Checking access" />;
+    }
 
     if (!firebaseUser) {
         return <Navigate to="/login" replace />;
+    }
+
+    if (ledgerUser && ledgerUser.role !== "guest" && ledgerUser.status !== "pending") {
+        return <Navigate to="/" replace />;
     }
 
     return (
@@ -89,7 +97,7 @@ const PendingAccess = () => {
                         <p className="text-[#8793a3] text-sm leading-relaxed">
                             Your account has been created successfully.
                             <br />
-                            An administrator must grant portfolio access before the platform becomes available.
+                            An administrator must approve your account. You can refresh this page afterward to open your personal ledger.
                         </p>
                     </div>
 

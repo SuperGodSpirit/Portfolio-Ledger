@@ -5,8 +5,10 @@ import Button from "../ui/Button";
 import type { MarketIpo } from "../../types/market-ipo";
 import { getPortfolios } from "../../services/portfolioService";
 import type { Portfolio } from "../../types/portfolio";
-import { Loader2 } from "lucide-react";
+import { Loader2, UserCheck, Users } from "lucide-react";
 import IpoOutlookSection from "./IpoOutlookSection";
+import ApplyPersonalIpoModal from "./ApplyPersonalIpoModal";
+import { getTrueIpoStatus } from "../../utils/ipoUtils";
 
 type MarketIpoDetailModalProps = {
   ipo: MarketIpo | null;
@@ -21,6 +23,7 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [loading, setLoading] = useState(false);
   const [selectedPortfolioId, setSelectedPortfolioId] = useState<string>("");
+  const [isPersonalApplyOpen, setIsPersonalApplyOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen && canApply) {
@@ -75,7 +78,9 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
     percentage = ` (${gmpVal >= 0 ? '+' : ''}${pct}%)`;
   }
 
-  const isEstimated = ipo.status === 'active' || ipo.status === 'upcoming';
+  const trueStatus = getTrueIpoStatus(ipo);
+  const isEstimated = trueStatus === 'active' || trueStatus === 'upcoming';
+  const canLogPersonal = trueStatus === 'active' || trueStatus === 'closed' || trueStatus === 'listed';
   const profitLabel = isEstimated ? "Est. Profit / Share" : "Profit / Share";
   const listingLabel = isEstimated ? "Est. Listing Price" : "Listing Price";
 
@@ -160,43 +165,76 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
           </div>
         )}
 
-        {canApply && ipo.status === 'active' && (
-          <div className="mt-6 space-y-3 rounded bg-ledger-bg p-4 border border-ledger-line">
+        {canLogPersonal && (
+          <div className="mt-6 space-y-4 rounded-xl bg-ledger-bg p-4 border border-ledger-line">
             <div>
-              <h4 className="font-medium text-white">Record Participation</h4>
+              <h4 className="font-medium text-white flex items-center gap-2">
+                <UserCheck className="h-4 w-4 text-ledger-primary" />
+                Record Participation
+              </h4>
               <p className="mt-1 text-xs text-ledger-muted leading-relaxed">
-                Users independently apply for IPOs through their own brokers and accounts. Portfolio Ledger only records and tracks participation information.
+                Record your independent application. Track your Demat accounts, allotment results, and personal listing profits.
               </p>
             </div>
-            {loading ? (
-              <div className="flex min-h-[92px] items-center justify-center p-4">
-                <Loader2 className="h-6 w-6 animate-spin text-ledger-primary" />
+
+            <Button
+              type="button"
+              onClick={() => setIsPersonalApplyOpen(true)}
+              className="w-full bg-ledger-primary hover:bg-ledger-primary/90 text-white font-medium"
+            >
+              <UserCheck className="h-4 w-4 mr-2" />
+              {trueStatus === 'active' ? "I Applied (Personal Demat)" : "Log Personal Application"}
+            </Button>
+
+            {canApply && trueStatus === 'active' && (
+              <div className="border-t border-white/5 pt-3 mt-3 space-y-3">
+                <span className="text-xs font-semibold uppercase tracking-wider text-ledger-gray flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5 text-ledger-blue" />
+                  Or Add to Shared Group Portfolio
+                </span>
+                {loading ? (
+                  <div className="flex min-h-[44px] items-center justify-center p-2">
+                    <Loader2 className="h-5 w-5 animate-spin text-ledger-primary" />
+                  </div>
+                ) : (
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <select
+                      className="flex-1 rounded border border-ledger-line bg-ledger-panel px-3 py-2 text-xs text-white focus:border-ledger-primary focus:outline-none"
+                      value={selectedPortfolioId}
+                      onChange={(e) => setSelectedPortfolioId(e.target.value)}
+                    >
+                      <option value="" disabled>Select group portfolio...</option>
+                      {portfolios.map(p => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                    <Button
+                      onClick={handleApply}
+                      disabled={!selectedPortfolioId}
+                      variant="secondary"
+                      className="text-xs !py-2"
+                    >
+                      Add to Group
+                    </Button>
+                  </div>
+                )}
               </div>
-            ) : (
-              <>
-                <select
-                  className="w-full rounded border border-ledger-line bg-ledger-panel px-3 py-2 text-sm text-white focus:border-ledger-primary focus:outline-none"
-                  value={selectedPortfolioId}
-                  onChange={(e) => setSelectedPortfolioId(e.target.value)}
-                >
-                  <option value="" disabled>Select a portfolio...</option>
-                  {portfolios.map(p => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-                <Button 
-                  onClick={handleApply} 
-                  disabled={!selectedPortfolioId}
-                  className="w-full"
-                >
-                  Add to Portfolio Ledger
-                </Button>
-              </>
             )}
           </div>
         )}
 
         <IpoOutlookSection ipo={ipo} />
+
+        <ApplyPersonalIpoModal
+          isOpen={isPersonalApplyOpen}
+          onClose={() => setIsPersonalApplyOpen(false)}
+          prefill={{
+            ipoName: ipo.name,
+            pricePerShare: priceVal || 0,
+            lotSize: priceVal && ipo.minInvestment ? (Math.round(parseFloat(ipo.minInvestment.replace(/[^0-9.]/g, '')) / priceVal) || 1) : 1,
+            marketIpoId: ipo.id,
+          }}
+        />
       </div>
     </Modal>
   );

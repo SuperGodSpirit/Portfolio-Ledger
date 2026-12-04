@@ -1,10 +1,19 @@
-# Portfolio Ledger — Full Website Description
+# Portfolio Ledger
+
+## What’s new in v2.3.0
+
+- **Personal IPO ledger.** Approved users can record applications across demat accounts, track per-account allotments and recorded sales, and export realized gains and losses to Excel.
+- **Account approval.** New accounts start pending. An Owner or Manager approves access in Admin Center. Shared portfolios are assigned separately.
+- **Shared portfolio access.** Viewer access is read-only and limited by Firestore to assigned portfolios. The dashboard, IPO history and details, settlement views, and analytics follow those assignments.
+- **Owner and Manager dashboards.** Owners can review personal ledgers from the Personal Demats Vault and manage their own from the same dashboard. Managers can switch between Group Operations and My Personal Ledger.
+- **Stealth Mode.** Owners can mask selected member names and amounts in dashboard views during screen sharing.
+- **Version display.** Sign-in, the navigation menu, Settings, and Excel exports use the same app version.
 
 ## Overview
 
-**Portfolio Ledger** is a private, invite-only web application built to help families and private investor groups manage, track, and coordinate their distributed household demat accounts during Initial Public Offerings (IPOs) in the Indian stock market. The platform serves solely as a centralized record-keeping and mathematical utility for the full IPO lifecycle: from researching market IPOs, recording family allotments, calculating household profit/loss and member entitlements based on predefined ratios, tracking internal reconciliation records, analyzing performance, and exporting audit-ready reports.
+Portfolio Ledger is an approval-based web app for tracking Indian IPO applications. It supports personal demat records and shared group portfolios, with market research, allotment tracking, profit and loss calculations, member entitlements, settlements, and Excel exports.
 
-The app is built with **React + TypeScript + Vite**, styled with **Tailwind CSS**, and uses **Google Firebase** (Firestore + Firebase Auth) as its backend. It has a sophisticated **role-based access control (RBAC)** system, robust legal compliance measures, and is fully dark-themed with a professional finance-tool aesthetic.
+The app uses React, TypeScript, Vite, Tailwind CSS, Firebase Authentication, and Firestore. Its dark interface uses role-based access for portfolio and administrative features.
 
 ---
 
@@ -46,7 +55,7 @@ There are **4 user roles** with hierarchical access:
 |---|---|
 | **Owner** | Full access to all features including all admin capabilities |
 | **Manager** | Full access except cannot promote/manage other Owner/Manager accounts |
-| **Viewer** | Read-only access, scoped only to portfolios they are assigned to. Cannot add/edit IPOs or mark settlements |
+| **Viewer** | Manages their own personal IPO ledger. Has read-only access to assigned shared portfolios. |
 | **Guest** | Placeholder — no active access |
 
 ### User Statuses
@@ -56,7 +65,7 @@ There are **4 user roles** with hierarchical access:
 
 ### Portfolio Scoping (for Viewers)
 - Owners and Managers see **all portfolios**
-- Viewers are **individually assigned** to specific portfolios; they only see data for those portfolios
+- Viewers only see shared portfolio records for portfolios assigned by an Owner or Manager. Personal IPO records use account-level access. Owners can inspect personal ledgers in the Personal Demats Vault.
 
 ### Route Guards
 - All dashboard routes are wrapped in a `ProtectedRoute` component that checks role
@@ -72,12 +81,12 @@ There are **4 user roles** with hierarchical access:
 ### 1. Login Page (`/login`)
 - Email + password sign-in form using Firebase Auth
 - "Create Account" button opens a **Private Access Modal** for new account requests
-- Shows version number, Privacy Policy and Terms & Conditions links at the bottom
+- The footer shows the app version and links to the Privacy Policy and Terms & Conditions
 - Error feedback for invalid credentials
 
 ### 2. Pending Access Page (`/pending`)
-- Shown to users who have signed up but have not yet been approved by an admin
-- Two-panel layout: left panel describes the app's three core features (Research & Evaluation, Independent Application Tracking, Portfolio Governance); right panel shows the pending status card
+- New Viewers remain on Pending Approval until an Owner or Manager approves them. After approval, they can refresh or sign in again to open the personal ledger.
+- Two-panel layout: left panel describes the app's three core features (Research & Evaluation, Group-Based Applications, Portfolio Governance); right panel shows the pending status card
 - Animated "Pending Approval" badge with a pulsing orange dot
 - Link to **request access via Telegram** (direct link to admin's Telegram)
 - Sign Out button
@@ -87,7 +96,7 @@ There are **4 user roles** with hierarchical access:
 - Explains that access has been revoked and instructs them to contact an admin
 
 ### 4. Owner / Manager Dashboard (Main Dashboard)
-**The central hub.** Displays a `DashboardShell` component with:
+Owners can use the Personal Demats Vault to review personal IPO records by member or manage their own ledger. Managers can switch between Group Operations and My Personal Ledger. Both roles can use the group dashboard below.
 
 #### Command Center Hero Card
 - **Total Portfolio Profit** (large animated number, color-coded green/red based on value)
@@ -114,12 +123,12 @@ There are **4 user roles** with hierarchical access:
 
 #### Portfolio Access Panel (Right Sidebar)
 - Shows per-portfolio P&L and the user's personal share in each
-- Has a filter to switch portfolio view
+- Viewer panels load assigned portfolios only
 
 ### 5. Viewer Dashboard (`/viewer`)
-- Same DashboardShell but in read-only mode
-- No "Add IPO" or "Admin Center" buttons
-- Data scoped to only portfolios they have been assigned
+- Approved Viewers start in their personal IPO ledger, where they can record and manage their own applications.
+- Admins assign shared portfolios separately. The Group Portfolios tab appears once the Viewer has an assignment.
+- Shared portfolios are read-only for Viewers and limited to the portfolios assigned to them.
 
 ### 6. Market IPOs Page (`/*/market`)
 Displays **live IPO market data** fetched from an external data source (cached in Firestore):
@@ -127,7 +136,7 @@ Displays **live IPO market data** fetched from an external data source (cached i
 - **Upcoming IPOs** section: IPOs not yet open
 - **Recently Closed (Last 5)** section: closed and listed IPOs
 - Clicking any IPO card opens a **detail modal** with full information
-- The modal shows a "Record Participation" button (only for owners/managers; viewers see read-only view) to emphasize that users apply independently and Portfolio Ledger only tracks their entries.
+- Approved users can log a personal application from an active, closed, or listed IPO. Owners and Managers can also add an active IPO to a shared group portfolio.
 - Shows last-fetched timestamp (IST timezone)
 
 ### 7. IPO History Page (`/*/ipos`)
@@ -315,8 +324,8 @@ A centralized inbox for all system alerts:
 ### 20. Progressive Web App (PWA) & Offline Capabilities
 - **Installable Application**: The platform is fully PWA-compliant via `vite-plugin-pwa`, allowing users to install the app directly to their iOS/Android home screens or Desktop via browser prompts, providing a native app-like experience without app store deployment.
 - **Offline Mode**: A sophisticated Service Worker aggressively caches static assets, fonts, and the application shell.
-- **Firestore Offline Persistence**: Firebase Firestore offline persistence is enabled, allowing users to view cached IPO data and their portfolio ledgers even when completely disconnected from the internet.
-- **App Updates**: Background polling alerts the user when a new version of the PWA is available via an intuitive "Update Ready" toast notification.
+- **Portfolio access** requires Firestore for current authorization. Viewer shared-portfolio reads go to the server so an old browser cache cannot restore revoked access.
+- **App updates** use the Vite PWA service worker’s automatic update configuration.
 
 ---
 
@@ -333,6 +342,12 @@ The central data entity. Key fields:
   - `settlementInstructions[]` — who pays whom, how much, and settlement status
 - `lockedPsr`: The exact PSR (ratio array) used when the IPO was created (immutable historical record)
 - `createdByUid`, `createdByName`, `createdAt`, `updatedAt`
+
+### PersonalIpoRecord
+
+- Stored in Firestore under `personal_ipos` and associated with the account’s `userId`.
+- Records the IPO, category, demat application labels, shares per lot, issue price, allotment by demat, and recorded selling price and proceeds.
+- Statuses include applied, allotted and held, not allotted, and closed. The Realized Gains Report includes recorded sales and gross gains or losses.
 
 ### Portfolio
 - `id`, `name`, `members[]` (each has a `code`, `name`, and `ratio`)
@@ -383,11 +398,11 @@ Each role has its own route namespace (`/owner/*`, `/manager/*`, `/viewer/*`). T
 | Route | Owner | Manager | Viewer |
 |---|---|---|---|
 | Dashboard | ✅ | ✅ | ✅ |
-| Market IPOs | ✅ | ✅ | ✅ (read-only) |
+| Market IPOs and personal application logging | ✅ | ✅ | ✅ |
 | IPO History | ✅ | ✅ | ✅ (read-only) |
 | Settlement Center | ✅ | ✅ | ✅ (read-only) |
 | Analytics | ✅ | ✅ | ✅ |
-| Audit Log | ✅ | ✅ | ❌ |
+| Audit Log | ✅ | ✅ | IPO-level history for assigned records |
 | Reports & Export | ✅ | ✅ | ❌ |
 | Admin Center | ✅ | ✅ | ❌ |
 
@@ -405,12 +420,13 @@ Each role has its own route namespace (`/owner/*`, `/manager/*`, `/viewer/*`). T
 
 ## Audit Trail
 
-Every significant action automatically writes to the `auditLogs` Firestore collection:
+The `audit_logs` Firestore collection records actions including:
 - IPO created, edited, archived, restored
 - Settlement marked settled or pending
 - PSR (member ratios) updated
 - User login and logout
 - Report exported
+- Personal IPO recorded, updated, or deleted
 
 The audit log is immutable (append-only) and viewable by Owners and Managers on the Audit Log page.
 
@@ -445,3 +461,6 @@ The audit log is immutable (append-only) and viewable by Owners and Managers on 
 | 23 | Push Notifications | OS-level push notifications via Firebase Cloud Messaging and Service Workers |
 | 24 | Database Maintenance | Admin tools to safely prune old database records (e.g. 90-day notification retention) |
 | 25 | AI-Generated IPO Outlooks | Automated AI predictions using Gemini API, with manual 'Refresh Outlook' capabilities for admins |
+| 26 | Individual / Personal IPO Tracking | Multi-Demat application logging with Demat allotment checklists and personal listing profit tracking |
+| 27 | Owner Executive Headquarters | Comprehensive executive dashboard integrating personal demat holdings, group entitlements, and portfolio analytics |
+| 28 | Stealth Mode & Realized Gains Export | Mask selected dashboard values and member names, and download an Excel report of recorded personal IPO sales and gross gains or losses |

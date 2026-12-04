@@ -3,9 +3,12 @@ import { useLocation } from "react-router-dom";
 import { getMarketIpos, getMarketIpoMetadata } from "../services/marketIpoService";
 import type { MarketIpo, MarketIpoFetchMetadata } from "../types/market-ipo";
 import Spinner from "../components/ui/Spinner";
+import Button from "../components/ui/Button";
 import { getTrueIpoStatus, filterTrueActiveIpos, filterTrueUpcomingIpos } from "../utils/ipoUtils";
 import MarketIpoDetailModal from "../components/ipo/MarketIpoDetailModal";
+import ApplyPersonalIpoModal from "../components/ipo/ApplyPersonalIpoModal";
 import DashboardLayout from "../layouts/DashboardLayout";
+import { Plus, UserCheck } from "lucide-react";
 
 const titleByBasePath = {
   "/owner": "Owner Dashboard",
@@ -18,6 +21,7 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
   const [metadata, setMetadata] = useState<MarketIpoFetchMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedIpo, setSelectedIpo] = useState<MarketIpo | null>(null);
+  const [isManualApplyOpen, setIsManualApplyOpen] = useState(false);
   
   useEffect(() => {
     const fetchData = async () => {
@@ -117,11 +121,21 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
       title={titleByBasePath[basePath] || "Dashboard"} 
       subtitle="Market IPOs"
       headerRight={
-        metadata && (
-          <p className="text-xs text-ledger-muted text-right">
-            Last updated: {formatLastFetched(metadata.lastFetchedAt)}
-          </p>
-        )
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            onClick={() => setIsManualApplyOpen(true)}
+            className="!py-1.5 !px-3 !text-xs bg-ledger-primary hover:bg-ledger-primary/90 text-white font-medium"
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" />
+            Record Application
+          </Button>
+          {metadata && (
+            <p className="hidden sm:block text-xs text-ledger-muted text-right">
+              Last updated: {formatLastFetched(metadata.lastFetchedAt)}
+            </p>
+          )}
+        </div>
       }
     >
       <div className="mb-6 rounded border border-ledger-amber/20 bg-ledger-amber/5 p-4">
@@ -170,6 +184,11 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
         ipo={selectedIpo}
         canApply={canApply}
         basePath={basePath}
+      />
+
+      <ApplyPersonalIpoModal
+        isOpen={isManualApplyOpen}
+        onClose={() => setIsManualApplyOpen(false)}
       />
     </DashboardLayout>
   );
