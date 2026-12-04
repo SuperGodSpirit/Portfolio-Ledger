@@ -38,19 +38,36 @@ export const getPersonalIpoSales = (ipo: PersonalIpoRecord): PersonalIpoSale[] =
 };
 
 const toPaise = (amount: number) => Math.round(amount * 100);
+export const shareValueInPaise = (price: number, shares: number) => {
+  const priceInPaise = toPaise(price);
+  // Keep the earlier rounding behavior for legacy prices with fractional paise.
+  return priceInPaise / 100 === price ? priceInPaise * shares : toPaise(price * shares);
+};
 
-export const summarizePersonalIpoSales = (sales: PersonalIpoSale[], issuePrice: number) => {
+export const getPersonalIpoSaleTotalsInPaise = (sales: PersonalIpoSale[], issuePrice: number) => {
   const sharesSold = sales.reduce((total, sale) => total + sale.shares, 0);
-  const proceeds = sales.reduce((total, sale) => total + toPaise(sale.pricePerShare * sale.shares), 0);
+  const proceeds = sales.reduce((total, sale) => total + shareValueInPaise(sale.pricePerShare, sale.shares), 0);
   const charges = sales.reduce((total, sale) => total + toPaise(sale.charges), 0);
-  const soldCost = toPaise(sharesSold * issuePrice);
+  const soldCost = shareValueInPaise(issuePrice, sharesSold);
   return {
     sharesSold,
-    grossProceeds: proceeds / 100,
-    charges: charges / 100,
-    netProceeds: (proceeds - charges) / 100,
-    soldCost: soldCost / 100,
-    netProfit: (proceeds - charges - soldCost) / 100,
+    grossProceeds: proceeds,
+    charges,
+    netProceeds: proceeds - charges,
+    soldCost,
+    netProfit: proceeds - charges - soldCost,
+  };
+};
+
+export const summarizePersonalIpoSales = (sales: PersonalIpoSale[], issuePrice: number) => {
+  const totals = getPersonalIpoSaleTotalsInPaise(sales, issuePrice);
+  return {
+    sharesSold: totals.sharesSold,
+    grossProceeds: totals.grossProceeds / 100,
+    charges: totals.charges / 100,
+    netProceeds: totals.netProceeds / 100,
+    soldCost: totals.soldCost / 100,
+    netProfit: totals.netProfit / 100,
   };
 };
 

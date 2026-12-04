@@ -1,10 +1,10 @@
-import { useState, useEffect, useId, type FormEvent } from "react";
+import { useState, useEffect, useId, useRef, type FormEvent } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
-import { createPersonalIpo, updatePersonalIpo } from "../../services/personalIpoService";
-import type { PersonalIpoFormValues, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
-import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, getPersonalIpoStatus, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
+import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
+import type { PersonalIpoApplicationInput, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
+import { getDematAllottedShares, getDematApplications, getPersonalIpoSales } from "../../utils/personalIpoCalculations";
 import { Plus, Trash2, Wallet, Layers } from "lucide-react";
 
 type ApplyPersonalIpoModalProps = {
@@ -29,7 +29,9 @@ const ApplyPersonalIpoModal = ({
   existingIpo,
   prefill,
 }: ApplyPersonalIpoModalProps) => {
-  const { ledgerUser, firebaseUser } = useAuth();
+  const { ledgerUser } = useAuth();
+  const saving = useRef(false);
+  const createId = useRef<string | null>(null);
   const fieldId = useId();
   const [ipoName, setIpoName] = useState("");
   const [category, setCategory] = useState<"retail" | "shni" | "bhni" | "other">("retail");
@@ -54,7 +56,8 @@ const ApplyPersonalIpoModal = ({
       ]);
       setCategory(existingIpo?.category ?? "retail");
       setError(null);
-      setIsSubmitting(false);
+    } else {
+      createId.current = null;
     }
   }, [isOpen, prefill, existingIpo]);
 
@@ -84,7 +87,7 @@ const ApplyPersonalIpoModal = ({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!ledgerUser || isSubmitting) return;
+    if (!ledgerUser || saving.current) return;
     if (!ipoName.trim()) {
       setError("Please enter the IPO name.");
       return;
@@ -107,56 +110,52 @@ const ApplyPersonalIpoModal = ({
       return;
     }
 
+    saving.current = true;
     setIsSubmitting(true);
     setError(null);
 
     try {
-      const userEmail = ledgerUser.email || firebaseUser?.email;
-      const summary = summarizePersonalIpoSales(recordedSales, pricePerShare);
-      const applicationValues = {
+      const application: PersonalIpoApplicationInput = {
         ipoName: ipoName.trim(),
         category,
-        applicationsCount: applications.length,
-        applications,
+        applications: applications.map(({ id, label, appliedLots }) => ({ id, label, appliedLots: appliedLots ?? 1 })),
         lotSize: sharesPerLot,
         pricePerShare,
-        amountPerApplication,
-        totalBlockedAmount,
         allotmentDate,
-        status: getPersonalIpoStatus(applications, sharesPerLot, summary.sharesSold),
-        allottedCount: applications.filter((app) => app.isAllotted).length,
-        netProfit: summary.netProfit,
       };
 
       if (existingIpo) {
-        await updatePersonalIpo(existingIpo.id, {
-          ...applicationValues,
-          sales: recordedSales,
-          totalProceeds: recordedSales.length ? summary.grossProceeds : null,
-          sellingPricePerShare: null,
-        }, ledgerUser, existingIpo.updatedAt);
+        await savePersonalIpo({
+          operation: "application",
+          id: existingIpo.id,
+          version: getPersonalIpoVersion(existingIpo.updatedAt),
+          application,
+        });
       } else {
-        const values: PersonalIpoFormValues = {
-          ...applicationValues,
-          userId: ledgerUser.uid,
-          userName: ledgerUser.name,
-          ...(userEmail ? { userEmail } : {}),
-          ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
-          ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
-        };
-        await createPersonalIpo(values, ledgerUser);
+        createId.current ??= crypto.randomUUID();
+        await savePersonalIpo({
+          operation: "create",
+          id: createId.current,
+          application: {
+            ...application,
+            ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
+            ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
+          },
+        });
       }
       onSuccess?.();
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to record personal application.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to record personal application.");
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"} isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl">
+    <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"}
+      isOpen={isOpen} onClose={() => { if (!saving.current) onClose(); }} closeDisabled={isSubmitting} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
         <div>
           <label htmlFor={`${fieldId}-name`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
@@ -198,8 +197,8 @@ const ApplyPersonalIpoModal = ({
               id={`${fieldId}-price`}
               type="number"
               inputMode="decimal"
-              min="1"
-              step="any"
+              min="0.01"
+              step={pricePerShare === existingIpo?.pricePerShare ? "any" : "0.01"}
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
               placeholder="e.g. 500"
               value={pricePerShare || ""}

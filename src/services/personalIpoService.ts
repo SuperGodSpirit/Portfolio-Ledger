@@ -1,19 +1,16 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
   query,
-  runTransaction,
-  serverTimestamp,
   where,
   type Timestamp,
 } from "firebase/firestore";
-import { db } from "../config/firebase";
-import type { PersonalIpoFormValues, PersonalIpoRecord } from "../types/personal-ipo";
+import { auth, db } from "../config/firebase";
+import type { PersonalIpoRecord, PersonalIpoSaveRequest, PersonalIpoVersion } from "../types/personal-ipo";
 import type { LedgerUser } from "../types/user";
-import { createAuditLog } from "./auditService";
+import { createAuditLog, invalidateAuditLogCache } from "./auditService";
 import { getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../utils/personalIpoCalculations";
 
 const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => ({
@@ -36,6 +33,8 @@ const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => 
   allottedCount: data.allottedCount || 0,
   sellingPricePerShare: data.sellingPricePerShare ?? null,
   totalProceeds: data.totalProceeds ?? null,
+  totalSaleCharges: data.totalSaleCharges,
+  netSaleProceeds: data.netSaleProceeds,
   sales: data.sales,
   netProfit: data.netProfit || 0,
   notes: data.notes || "",
@@ -43,54 +42,23 @@ const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => 
   updatedAt: data.updatedAt || null,
 });
 
-export const createPersonalIpo = async (
-  values: PersonalIpoFormValues,
-  user: LedgerUser
-): Promise<string> => {
-  const docRef = await addDoc(collection(db, "personal_ipos"), {
-    ...values,
-    userId: user.uid,
-    userName: user.name,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  });
+export const getPersonalIpoVersion = (timestamp: Timestamp | null): PersonalIpoVersion =>
+  timestamp ? { seconds: timestamp.seconds, nanoseconds: timestamp.nanoseconds } : null;
 
-  await createAuditLog({
-    eventType: "personal_ipo" as any,
-    entityType: "personal_ipo",
-    entityId: docRef.id,
-    userUid: user.uid,
-    userName: user.name,
-    description: `Recorded personal IPO: ${values.ipoName} (${values.applicationsCount} Demats)`,
+export const savePersonalIpo = async (request: PersonalIpoSaveRequest): Promise<void> => {
+  const user = auth.currentUser;
+  if (!user) throw new Error("Sign in to save a personal IPO.");
+  const token = await user.getIdToken();
+  const response = await fetch("/.netlify/functions/savePersonalIpo", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(request),
   });
-
-  return docRef.id;
-};
-
-export const updatePersonalIpo = async (
-  id: string,
-  values: Partial<PersonalIpoFormValues>,
-  user: LedgerUser,
-  expectedUpdatedAt: Timestamp | null,
-): Promise<void> => {
-  const docRef = doc(db, "personal_ipos", id);
-  await runTransaction(db, async (transaction) => {
-    const snapshot = await transaction.get(docRef);
-    if (!snapshot.exists()) throw new Error("This IPO record was removed. Reopen the ledger to refresh.");
-    const current = snapshot.get("updatedAt") as Timestamp | undefined;
-    const unchanged = current ? expectedUpdatedAt != null && current.isEqual(expectedUpdatedAt) : expectedUpdatedAt == null;
-    if (!unchanged) throw new Error("This IPO changed while you were editing. Reopen the ledger and try again.");
-    transaction.update(docRef, { ...values, updatedAt: serverTimestamp() });
-  });
-
-  await createAuditLog({
-    eventType: "personal_ipo" as any,
-    entityType: "personal_ipo",
-    entityId: id,
-    userUid: user.uid,
-    userName: user.name,
-    description: `Updated personal IPO: ${values.ipoName || "Record"} (Status: ${values.status || "updated"})`,
-  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.id !== request.id) {
+    throw new Error(typeof result?.error === "string" ? result.error : "Couldn’t save the personal IPO. Try again.");
+  }
+  invalidateAuditLogCache(user.uid);
 };
 
 export const deletePersonalIpo = async (

@@ -117,14 +117,8 @@ service cloud.firestore {
       // Owner can read all personal IPOs; normal users can ONLY read their own
       allow read: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
 
-      // Users can only create their own records
-      allow create: if isActiveUser() && request.resource.data.userId == request.auth.uid;
-
-      // Owner can update/delete any; normal users can only update/delete their own (without reassigning userId)
-      allow update: if isActiveUser() && (
-        isOwner() ||
-        (resource.data.userId == request.auth.uid && request.resource.data.userId == resource.data.userId)
-      );
+      // The authenticated save function validates inputs and calculates totals using the Admin SDK.
+      allow create, update: if false;
       allow delete: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
     }
 

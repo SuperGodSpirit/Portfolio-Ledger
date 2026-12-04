@@ -9,6 +9,16 @@ const getAuditCacheKeys = (uid: string) => ({
 });
 const CACHE_DURATION_MS = 1000 * 60 * 60; // 1 hour
 
+export const invalidateAuditLogCache = (uid: string) => {
+  try {
+    const keys = getAuditCacheKeys(uid);
+    sessionStorage.removeItem(keys.data);
+    sessionStorage.removeItem(keys.time);
+  } catch {
+    // Saving still succeeds when browser storage is unavailable.
+  }
+};
+
 export const createAuditLog = async (
   log: Omit<AuditLog, "id" | "timestamp">
 ) => {
@@ -19,11 +29,7 @@ export const createAuditLog = async (
     });
     
     // Invalidate cache for the user who performed the action
-    if (log.userUid) {
-      const keys = getAuditCacheKeys(log.userUid);
-      sessionStorage.removeItem(keys.data);
-      sessionStorage.removeItem(keys.time);
-    }
+    if (log.userUid) invalidateAuditLogCache(log.userUid);
   } catch (error) {
     console.error("Failed to create audit log", error);
   }

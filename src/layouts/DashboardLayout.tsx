@@ -61,6 +61,7 @@ const DashboardLayout = ({
   const navLinks = [
     { name: "Dashboard", to: basePath, icon: LayoutDashboard, exact: true },
     { name: "Market IPOs", to: `${basePath}/market`, icon: BarChart3 },
+    { name: "Personal Ledger", to: `${basePath}/personal`, icon: WalletCards },
     { name: "Analytics", to: `${basePath}/analytics`, icon: BarChart3 },
     { name: "History", to: `${basePath}/ipos`, icon: History },
     { name: "Settlements", to: `${basePath}/settlements`, icon: ArrowRightLeft },

@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
-import { updatePersonalIpo } from "../../services/personalIpoService";
+import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
 import type { DematAllotmentStatus, DematApplicationDetail, PersonalIpoRecord, PersonalIpoSale } from "../../types/personal-ipo";
-import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, getPersonalIpoStatus, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
+import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 
@@ -20,11 +20,6 @@ const isPaiseAmount = (amount: number) => {
   const paise = Math.round(amount * 100);
   return Number.isSafeInteger(paise) && paise / 100 === amount;
 };
-const hasValidSaleNumbers = ({ shares, pricePerShare, charges }: PersonalIpoSale) =>
-  Number.isSafeInteger(shares) && shares > 0 && pricePerShare > 0 && isPaiseAmount(pricePerShare) &&
-  charges >= 0 && isPaiseAmount(charges) && Number.isSafeInteger(Math.round(shares * pricePerShare * 100));
-const requiresSaleDate = (sale: PersonalIpoSale) => !sale.id.startsWith("legacy-");
-
 const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const { ledgerUser } = useAuth();
   const sharesFieldId = useId();
@@ -43,6 +38,17 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
 
   if (!isOpen || !ipo) return null;
 
+  const legacySales = getPersonalIpoSales(ipo).filter((sale) => sale.id.startsWith("legacy-"));
+  const savedLegacySale = (sale: PersonalIpoSale) =>
+    legacySales.find((saved) => saved.id === sale.id && saved.dematId === sale.dematId);
+  const requiresSaleDate = (sale: PersonalIpoSale) => savedLegacySale(sale)?.date !== "";
+  const hasUnchangedLegacyPrice = (sale: PersonalIpoSale) => savedLegacySale(sale)?.pricePerShare === sale.pricePerShare;
+  const hasValidSaleNumbers = (sale: PersonalIpoSale) => {
+    const { shares, pricePerShare, charges } = sale;
+    return Number.isSafeInteger(shares) && shares > 0 && pricePerShare >= 0.01 &&
+      (isPaiseAmount(pricePerShare) || hasUnchangedLegacyPrice(sale)) &&
+      charges >= 0 && isPaiseAmount(charges) && Number.isSafeInteger(Math.round(shares * pricePerShare * 100));
+  };
   const allottedAccounts = applications.filter((application) => application.isAllotted);
   const allottedShares = allottedAccounts.reduce((total, account) => total + getDematAllottedShares(account, ipo.lotSize), 0);
   const remainingShares = (accountId: string, entries: PersonalIpoSale[], exceptSaleId?: string) => {
@@ -117,16 +123,17 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
     setIsSubmitting(true);
     setError("");
     try {
-      await updatePersonalIpo(ipo.id, {
-        ipoName: ipo.ipoName,
-        applications,
-        allottedCount: allottedAccounts.length,
-        status: getPersonalIpoStatus(applications, ipo.lotSize, summary.sharesSold),
-        sales,
-        sellingPricePerShare: null,
-        totalProceeds: sales.length ? summary.grossProceeds : null,
-        netProfit: summary.netProfit,
-      }, ledgerUser, ipo.updatedAt);
+      await savePersonalIpo({
+        operation: "results",
+        id: ipo.id,
+        version: getPersonalIpoVersion(ipo.updatedAt),
+        results: {
+          allotments: applications.map(({ id, result, allottedLots }) => ({
+            id, result: result ?? "pending", allottedLots: allottedLots ?? 0,
+          })),
+          sales,
+        },
+      });
       onSuccess?.();
       onClose();
     } catch (err) {
@@ -211,7 +218,9 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
                     {limitHint && <p id={`${inputId}-hint`} className="mt-1 text-ledger-amber">{limitHint}</p>}
                   </div>
                   <label className="text-xs text-ledger-gray">Sale price per share (₹)
-                    <input className={inputClass} type="number" inputMode="decimal" min="0.01" step="0.01" required value={sale.pricePerShare || ""} onChange={(event) => updateSale(sale.id, { pricePerShare: Number(event.target.value) })} />
+                    <input className={inputClass} type="number" inputMode="decimal" min="0.01"
+                      step={hasUnchangedLegacyPrice(sale) ? "any" : "0.01"} required value={sale.pricePerShare || ""}
+                      onChange={(event) => updateSale(sale.id, { pricePerShare: Number(event.target.value) })} />
                   </label>
                   <label className="text-xs text-ledger-gray">Fees and Charges (₹)
                     <input className={inputClass} type="number" inputMode="decimal" min="0" step="0.01" placeholder="0" value={sale.charges || ""} onChange={(event) => updateSale(sale.id, { charges: Number(event.target.value) })} />

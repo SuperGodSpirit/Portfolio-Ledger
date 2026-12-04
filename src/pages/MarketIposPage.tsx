@@ -131,7 +131,7 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
       title={titleByBasePath[basePath] || "Dashboard"} 
       subtitle="Market IPOs"
       headerRight={
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-y-2">
           <Button
             type="button"
             onClick={() => setIsManualApplyOpen(true)}
@@ -141,7 +141,7 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
             Record Application
           </Button>
           {metadata && (
-            <p className="hidden sm:block text-xs text-ledger-muted text-right">
+            <p className="text-xs text-ledger-muted sm:text-right">
               Last updated: {formatLastFetched(metadata.lastFetchedAt)}
             </p>
           )}
