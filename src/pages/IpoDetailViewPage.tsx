@@ -131,7 +131,7 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
           <ArrowLeft className="h-4 w-4" />
           Back to History
         </Link>
-        <span className={`rounded border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${
+        <span className={`shrink-0 whitespace-nowrap rounded border px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.14em] ${
           ipo.status === "active" ? "border-ledger-green/40 text-ledger-green" : "border-ledger-line text-[#9aa6b5]"
         }`}>
           {ipo.status === "active" ? "Active" : "Archived"}
@@ -228,13 +228,13 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
                   <div className="grid grid-cols-2 gap-4 mb-3">
                     <div>
                       <div className="text-xs text-[#8793a3] uppercase tracking-wider mb-1">Applied Value</div>
-                      <div className="text-sm text-[#9aa6b5]">
+                      <div className="whitespace-nowrap text-sm text-[#9aa6b5]">
                         {(entry.appliedAmount || 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })}
                       </div>
                     </div>
                     <div>
                       <div className="text-xs text-[#8793a3] uppercase tracking-wider mb-1">Allotted Value</div>
-                      <div className="text-sm text-[#9aa6b5]">
+                      <div className="whitespace-nowrap text-sm text-[#9aa6b5]">
                         {(entry.allottedAmount || 0).toLocaleString("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 })}
                       </div>
                     </div>

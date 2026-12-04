@@ -261,19 +261,19 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="mb-4 grid grid-cols-2 gap-4 max-xl:[grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))]">
                   <div>
                     <span className="text-xs text-ledger-gray">Best IPO</span>
-                    <div className="mt-1 flex items-center justify-between rounded bg-[#101418] px-3 py-2 border border-white/5">
-                      <span className="truncate text-sm text-white max-w-[100px]" title={metrics.bestIpo?.name}>{metrics.bestIpo?.name || "--"}</span>
-                      <span className={`font-mono text-sm font-semibold ${getPLColorClass(metrics.bestIpo?.pl || 0)}`}>{metrics.bestIpo ? formatPL(metrics.bestIpo.pl) : "--"}</span>
+                    <div className="mt-1 flex items-center justify-between rounded bg-[#101418] px-3 py-2 border border-white/5 max-xl:flex-col max-xl:items-start max-xl:gap-1">
+                      <span className="text-sm text-white xl:max-w-[100px] xl:truncate" title={metrics.bestIpo?.name}>{metrics.bestIpo?.name || "--"}</span>
+                      <span className={`font-mono text-sm font-semibold max-xl:whitespace-nowrap ${getPLColorClass(metrics.bestIpo?.pl || 0)}`}>{metrics.bestIpo ? formatPL(metrics.bestIpo.pl) : "--"}</span>
                     </div>
                   </div>
                   <div>
                     <span className="text-xs text-ledger-gray">Worst IPO</span>
-                    <div className="mt-1 flex items-center justify-between rounded bg-[#101418] px-3 py-2 border border-white/5">
-                      <span className="truncate text-sm text-white max-w-[100px]" title={metrics.worstIpo?.name}>{metrics.worstIpo?.name || "--"}</span>
-                      <span className={`font-mono text-sm font-semibold ${getPLColorClass(metrics.worstIpo?.pl || 0)}`}>{metrics.worstIpo ? formatPL(metrics.worstIpo.pl) : "--"}</span>
+                    <div className="mt-1 flex items-center justify-between rounded bg-[#101418] px-3 py-2 border border-white/5 max-xl:flex-col max-xl:items-start max-xl:gap-1">
+                      <span className="text-sm text-white xl:max-w-[100px] xl:truncate" title={metrics.worstIpo?.name}>{metrics.worstIpo?.name || "--"}</span>
+                      <span className={`font-mono text-sm font-semibold max-xl:whitespace-nowrap ${getPLColorClass(metrics.worstIpo?.pl || 0)}`}>{metrics.worstIpo ? formatPL(metrics.worstIpo.pl) : "--"}</span>
                     </div>
                   </div>
                 </div>
@@ -346,20 +346,20 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="mb-4 grid grid-cols-2 gap-4 max-xl:[grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr))]">
                   <div className="rounded bg-[#101418] p-3 border border-white/5 text-center">
                     <p className="text-xs text-ledger-gray mb-1">Receivable</p>
-                    <p className={`font-mono text-sm font-semibold ${getPLColorClass(metrics.pendingReceivable)}`}>{formatPL(metrics.pendingReceivable)}</p>
+                    <p className={`font-mono text-sm font-semibold max-xl:whitespace-nowrap ${getPLColorClass(metrics.pendingReceivable)}`}>{formatPL(metrics.pendingReceivable)}</p>
                   </div>
                   <div className="rounded bg-[#101418] p-3 border border-white/5 text-center">
                     <p className="text-xs text-ledger-gray mb-1">Payable</p>
-                    <p className="font-mono text-sm font-semibold text-ledger-red">{formatPL(-metrics.pendingPayable)}</p>
+                    <p className="font-mono text-sm font-semibold text-ledger-red max-xl:whitespace-nowrap">{formatPL(-metrics.pendingPayable)}</p>
                   </div>
                 </div>
                 <div className="rounded bg-[#101418] p-4 border border-white/5">
-                  <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center justify-between mb-2 max-xl:flex-wrap max-xl:gap-2">
                     <span className="text-sm text-ledger-gray">Net Position</span>
-                    <span className={`font-mono text-base font-bold ${getPLColorClass(metrics.netSettlementPosition)}`}>
+                    <span className={`font-mono text-base font-bold max-xl:whitespace-nowrap ${getPLColorClass(metrics.netSettlementPosition)}`}>
                       {formatPL(metrics.netSettlementPosition)}
                     </span>
                   </div>
@@ -368,9 +368,9 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                     <span className="text-xs text-ledger-gray">Historical Settlements</span>
                     <span className="font-mono text-xs font-medium text-white">{metrics.totalSettlementsCount} instructions</span>
                   </div>
-                  <div className="mt-2 flex text-xs font-mono">
-                    <div className="bg-ledger-green/20 text-ledger-green px-2 py-1 rounded-l">{metrics.settledCount} Settled</div>
-                    <div className="bg-ledger-amber/20 text-ledger-amber px-2 py-1 rounded-r">{metrics.pendingCount} Pending</div>
+                  <div className="mt-2 flex text-xs font-mono max-xl:flex-wrap">
+                    <div className="bg-ledger-green/20 text-ledger-green px-2 py-1 rounded-l max-xl:whitespace-nowrap">{metrics.settledCount} Settled</div>
+                    <div className="bg-ledger-amber/20 text-ledger-amber px-2 py-1 rounded-r max-xl:whitespace-nowrap">{metrics.pendingCount} Pending</div>
                   </div>
                 </div>
               </>
@@ -400,9 +400,9 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                         .filter(m => m.alpha !== 0)
                         .sort((a, b) => b.alpha - a.alpha)
                         .map(m => (
-                        <div key={`alpha-${m.name}`} className="flex items-center justify-between bg-[#101418] px-3 py-2 rounded border border-white/5">
-                          <span className="text-sm font-medium text-white">{m.name}</span>
-                          <span className={`font-mono text-sm font-semibold ${getPLColorClass(m.alpha)}`}>
+                        <div key={`alpha-${m.name}`} className="flex items-center justify-between bg-[#101418] px-3 py-2 rounded border border-white/5 max-xl:gap-3">
+                          <span className="text-sm font-medium text-white max-xl:min-w-0">{m.name}</span>
+                          <span className={`font-mono text-sm font-semibold max-xl:shrink-0 max-xl:whitespace-nowrap ${getPLColorClass(m.alpha)}`}>
                             {formatPL(m.alpha)}
                           </span>
                         </div>
@@ -418,9 +418,9 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                         .filter(m => m.beta !== 0)
                         .sort((a, b) => b.beta - a.beta)
                         .map(m => (
-                        <div key={`beta-${m.name}`} className="flex items-center justify-between bg-[#101418] px-3 py-2 rounded border border-white/5">
-                          <span className="text-sm font-medium text-white">{m.name}</span>
-                          <span className={`font-mono text-sm font-semibold ${getPLColorClass(m.beta)}`}>
+                        <div key={`beta-${m.name}`} className="flex items-center justify-between bg-[#101418] px-3 py-2 rounded border border-white/5 max-xl:gap-3">
+                          <span className="text-sm font-medium text-white max-xl:min-w-0">{m.name}</span>
+                          <span className={`font-mono text-sm font-semibold max-xl:shrink-0 max-xl:whitespace-nowrap ${getPLColorClass(m.beta)}`}>
                             {formatPL(m.beta)}
                           </span>
                         </div>
@@ -447,15 +447,15 @@ const AnalyticsPage = ({ basePath }: AnalyticsPageProps) => {
                   <div key={m.month} className="rounded border border-white/5 bg-[#101418] p-4">
                     <span className="font-mono text-xs font-semibold text-ledger-gray uppercase tracking-wider">{m.month}</span>
                     <div className="mt-3 flex flex-col gap-2">
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center max-xl:flex-wrap max-xl:gap-2">
                         <span className="text-sm text-[#9aa6b5]">Portfolio Profit</span>
-                        <span className={`font-mono text-sm font-medium ${getPLColorClass(m.portfolioTotal)}`}>
+                        <span className={`font-mono text-sm font-medium max-xl:whitespace-nowrap ${getPLColorClass(m.portfolioTotal)}`}>
                           {formatPL(m.portfolioTotal)}
                         </span>
                       </div>
-                      <div className="flex justify-between items-center">
+                      <div className="flex justify-between items-center max-xl:flex-wrap max-xl:gap-2">
                         <span className="text-sm text-[#9aa6b5]">Your Share</span>
-                        <span className={`font-mono text-sm font-bold ${getPLColorClass(m.userShare)}`}>
+                        <span className={`font-mono text-sm font-bold max-xl:whitespace-nowrap ${getPLColorClass(m.userShare)}`}>
                           {formatPL(m.userShare)}
                         </span>
                       </div>

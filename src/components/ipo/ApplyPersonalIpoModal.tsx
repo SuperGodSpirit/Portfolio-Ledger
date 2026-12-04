@@ -259,18 +259,18 @@ const ApplyPersonalIpoModal = ({
 
         {/* Financial Summary Preview */}
         <div className="rounded-xl border border-white/5 bg-black/30 p-4 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs text-ledger-gray">
+          <div className="flex items-center justify-between text-xs text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
             <span>Amount per Application:</span>
-            <span className="font-mono text-white">
+            <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">
               ₹{amountPerApplication.toLocaleString("en-IN")}
             </span>
           </div>
-          <div className="flex items-center justify-between text-sm font-semibold border-t border-white/5 pt-2">
+          <div className="flex items-center justify-between text-sm font-semibold border-t border-white/5 pt-2 max-xl:flex-wrap max-xl:gap-2">
             <span className="flex items-center gap-1.5 text-ledger-primary">
               <Wallet className="h-4 w-4" />
               Total Blocked Amount:
             </span>
-            <span className="font-mono text-ledger-primary text-base">
+            <span className="font-mono text-ledger-primary text-base max-xl:ml-auto max-xl:whitespace-nowrap">
               ₹{totalBlockedAmount.toLocaleString("en-IN")}
             </span>
           </div>

@@ -89,16 +89,16 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
         className="phone-market-card block w-full cursor-pointer rounded border border-ledger-line bg-ledger-panel p-4 text-left transition-all hover:border-ledger-primary hover:shadow-lg"
         onClick={() => setSelectedIpo(ipo)}
       >
-        <span className="flex items-start justify-between">
-          <span className="font-semibold text-white pr-2">{ipo.name}</span>
-          <span className="text-right">
+        <span className="flex items-start justify-between max-xl:flex-wrap max-xl:gap-y-1">
+          <span className="font-semibold text-white pr-2 max-xl:min-w-0">{ipo.name}</span>
+          <span className="text-right max-xl:ml-auto max-xl:whitespace-nowrap">
             <span className="block text-sm font-medium text-white">{ipo.priceBand !== 'N/A' && ipo.priceBand !== '-' ? `₹${ipo.priceBand.replace(/[^0-9.-]/g, '')}` : 'N/A'}</span>
             <span className="block text-xs text-ledger-muted mt-0.5">
               Min: <span className="text-white">{ipo.minInvestment ? (ipo.minInvestment.startsWith('₹') ? ipo.minInvestment : `₹${ipo.minInvestment}`) : 'N/A'}</span>
             </span>
           </span>
         </span>
-        <span className="mt-3 flex items-center justify-between text-xs text-ledger-muted">
+        <span className="mt-3 flex items-center justify-between text-xs text-ledger-muted max-xl:flex-wrap max-xl:gap-2">
           <span>
             <span className="block">Close: {ipo.closeDate || 'N/A'}</span>
             <span className="block mt-0.5">
@@ -117,7 +117,7 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
             </span>
           </span>
           <span className="text-right">
-            <span className="inline-block rounded bg-[#0a0d11] px-2 py-1 uppercase text-[10px] tracking-wider border border-ledger-line text-[#8793a3]">
+            <span className="inline-block whitespace-nowrap rounded bg-[#0a0d11] px-2 py-1 uppercase text-[10px] tracking-wider border border-ledger-line text-[#8793a3]">
               {ipo.status}
             </span>
           </span>

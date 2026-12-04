@@ -227,26 +227,26 @@ const PersonalIpoResultModal = ({
 
             {/* Calculations Preview */}
             <div className="rounded-lg border border-white/5 bg-black/30 p-3 space-y-1.5 text-xs">
-              <div className="flex justify-between text-ledger-gray">
+              <div className="flex justify-between text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
                 <span>Total Allotted Shares:</span>
-                <span className="font-mono text-white">{allottedShares} shares</span>
+                <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">{allottedShares} shares</span>
               </div>
-              <div className="flex justify-between text-ledger-gray">
+              <div className="flex justify-between text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
                 <span>Total Cost of Allotment:</span>
-                <span className="font-mono text-white">₹{costOfAllotted.toLocaleString("en-IN")}</span>
+                <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">₹{costOfAllotted.toLocaleString("en-IN")}</span>
               </div>
               {!isHolding && parsedSellingPrice > 0 && (
                 <>
-                  <div className="flex justify-between text-ledger-gray">
+                  <div className="flex justify-between text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
                     <span>Total Sale Proceeds:</span>
-                    <span className="font-mono text-white">
+                    <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">
                       ₹{totalProceeds.toLocaleString("en-IN")}
                     </span>
                   </div>
-                  <div className="flex justify-between font-semibold border-t border-white/5 pt-1.5 text-sm">
+                  <div className="flex justify-between font-semibold border-t border-white/5 pt-1.5 text-sm max-xl:flex-wrap max-xl:gap-2">
                     <span>Net Personal Profit:</span>
                     <span
-                      className={`font-mono ${
+                      className={`font-mono max-xl:ml-auto max-xl:whitespace-nowrap ${
                         netProfit >= 0 ? "text-ledger-green" : "text-ledger-red"
                       }`}
                     >

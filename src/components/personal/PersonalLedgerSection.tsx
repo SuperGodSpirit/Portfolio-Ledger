@@ -327,44 +327,44 @@ const PersonalLedgerSection = ({
                         {ipo.applicationsCount} {ipo.applicationsCount === 1 ? "Demat" : "Demats"}
                       </span>
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Blocked (₹)</span>
                       {formatStealthMoney(`₹${ipo.totalBlockedAmount.toLocaleString("en-IN")}`)}
                     </td>
                     <td role="cell" className="px-4 py-3.5 max-xl:p-0">
                       <span aria-hidden="true" className="mb-1 block text-ledger-gray xl:hidden">Status</span>
                       {ipo.status === "applied" && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium max-xl:whitespace-nowrap">
                           <Clock className="h-3 w-3" />
                           Applied
                         </span>
                       )}
                       {ipo.status === "allotted" && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/10 text-ledger-blue border border-blue-500/20 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/10 text-ledger-blue border border-blue-500/20 text-[11px] font-medium max-xl:whitespace-nowrap">
                           <CheckCircle2 className="h-3 w-3" />
                           {ipo.allottedCount} Allotted
                         </span>
                       )}
                       {ipo.status === "closed" && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-green-500/10 text-ledger-green border border-green-500/20 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-green-500/10 text-ledger-green border border-green-500/20 text-[11px] font-medium max-xl:whitespace-nowrap">
                           <CheckCircle2 className="h-3 w-3" />
                           Closed / Listed
                         </span>
                       )}
                       {ipo.status === "not_allotted" && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-500/10 text-ledger-gray border border-white/10 text-[11px] font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-gray-500/10 text-ledger-gray border border-white/10 text-[11px] font-medium max-xl:whitespace-nowrap">
                           <XCircle className="h-3 w-3" />
                           Not Allotted
                         </span>
                       )}
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Allotted Cost</span>
                       {ipo.allottedCount > 0
                         ? formatStealthMoney(`₹${allottedCost.toLocaleString("en-IN")}`)
                         : "—"}
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono font-semibold max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono font-semibold max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans font-normal text-ledger-gray xl:hidden">Personal Profit</span>
                       {ipo.status === "not_allotted" ? (
                         <span className="text-ledger-gray">₹0</span>

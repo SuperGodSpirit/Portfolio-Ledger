@@ -177,17 +177,17 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
                   <div className="flex items-center gap-3 text-sm max-xl:flex-wrap max-xl:gap-y-1">
                     <span className="font-medium text-white xl:min-w-16">{s.from}</span>
                     <span className="text-ledger-gray">pays</span>
-                    <span className="font-mono font-semibold text-ledger-green">
+                    <span className="font-mono font-semibold text-ledger-green max-xl:whitespace-nowrap">
                       {s.amount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}
                     </span>
                     <span className="text-ledger-gray">to</span>
-                    <MoveRight className="h-4 w-4 text-ledger-gray" />
+                    <MoveRight className="h-4 w-4 shrink-0 text-ledger-gray" />
                     <span className="font-medium text-white">{s.to}</span>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3 max-xl:shrink-0 max-xl:flex-wrap">
-                  <span className={`font-mono text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded ${
+                  <span className={`whitespace-nowrap font-mono text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded ${
                     s.status === "settled" ? "bg-ledger-green/20 text-ledger-green" : "bg-ledger-amber/20 text-ledger-amber"
                   }`}>
                     {s.status}

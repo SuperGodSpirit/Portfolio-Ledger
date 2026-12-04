@@ -170,6 +170,7 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
     letter-spacing: -0.05em;
+    white-space: nowrap;
   }
 
   .phone-balance > strong[data-negative="true"] { color: var(--phone-loss); }
@@ -187,7 +188,10 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .phone-balance-meta > :last-child { color: var(--phone-text); }
+  .phone-balance-meta > :last-child {
+    color: var(--phone-text);
+    white-space: nowrap;
+  }
 
   .phone-balance-link {
     display: inline-flex;

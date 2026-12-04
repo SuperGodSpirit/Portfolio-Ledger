@@ -401,7 +401,7 @@ const DashboardShell = ({
                     <div className="flex flex-col">
                       <span className="mb-1 text-sm text-[#9aa6b5]">Owner Total Net Take-Home</span>
                       <span
-                        className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight ${getPLColorClass(
+                        className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight max-sm:text-[clamp(1.5rem,8vw,2rem)] max-xl:whitespace-nowrap ${getPLColorClass(
                           ownerPersonalMetrics.ownerTotalTakeHome
                         )}`}
                       >
@@ -420,14 +420,14 @@ const DashboardShell = ({
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/5 border border-white/5 text-ledger-gray">
                           <User className="h-3 w-3 text-ledger-primary" />
                           Solo Demats:{" "}
-                          <strong className={getPLColorClass(ownerPersonalMetrics.ownerSoloProfit)}>
+                          <strong className={`max-xl:whitespace-nowrap ${getPLColorClass(ownerPersonalMetrics.ownerSoloProfit)}`}>
                             {formatPL(ownerPersonalMetrics.ownerSoloProfit)}
                           </strong>
                         </span>
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/5 border border-white/5 text-ledger-gray">
                           <Users className="h-3 w-3 text-ledger-blue" />
                           Group Share:{" "}
-                          <strong className={getPLColorClass(metrics.userShareTotal)}>
+                          <strong className={`max-xl:whitespace-nowrap ${getPLColorClass(metrics.userShareTotal)}`}>
                             {formatPL(metrics.userShareTotal)}
                           </strong>
                         </span>
@@ -437,7 +437,7 @@ const DashboardShell = ({
                     <div className="flex flex-col">
                       <span className="mb-1 text-sm text-[#9aa6b5]">Total Portfolio Profit</span>
                       <span
-                        className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight ${getPLColorClass(
+                        className={`font-mono text-5xl sm:text-6xl font-bold tracking-tight max-sm:text-[clamp(1.5rem,8vw,2rem)] max-xl:whitespace-nowrap ${getPLColorClass(
                           metrics.totalProfitLoss
                         )}`}
                       >
@@ -461,7 +461,7 @@ const DashboardShell = ({
                       Total Ecosystem / Network Profit
                     </span>
                     <span
-                      className={`font-mono text-2xl sm:text-3xl font-semibold tracking-tight ${getPLColorClass(
+                      className={`font-mono text-2xl sm:text-3xl font-semibold tracking-tight max-xl:whitespace-nowrap ${getPLColorClass(
                         ownerPersonalMetrics.totalEcosystemProfit
                       )}`}
                     >
@@ -476,7 +476,7 @@ const DashboardShell = ({
                   <div className="flex flex-col">
                     <span className="mb-1 text-sm text-[#9aa6b5]">Your Total Share</span>
                     <span
-                      className={`font-mono text-3xl sm:text-4xl font-semibold tracking-tight ${getPLColorClass(
+                      className={`font-mono text-3xl sm:text-4xl font-semibold tracking-tight max-sm:text-2xl max-xl:whitespace-nowrap ${getPLColorClass(
                         metrics.userShareTotal
                       )}`}
                     >
@@ -506,10 +506,10 @@ const DashboardShell = ({
                       {metrics.totalSettledCount}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2">
+                  <div className="flex items-center justify-between mb-3 border-b border-white/5 pb-2 max-xl:flex-wrap max-xl:gap-2">
                     <span className="text-sm text-ledger-gray">Top Group IPO Profit</span>
                     <span
-                      className={`font-mono font-medium ${getPLColorClass(
+                      className={`font-mono font-medium max-xl:whitespace-nowrap ${getPLColorClass(
                         metrics.bestIpo?.pl || 0
                       )}`}
                     >
@@ -627,7 +627,7 @@ const DashboardShell = ({
               {metrics.bestIpo && (
                 <div className="mt-6 border-t border-white/5 pt-4">
                   <span
-                    className={`font-mono text-2xl font-bold ${getPLColorClass(
+                    className={`font-mono text-2xl font-bold max-xl:whitespace-nowrap ${getPLColorClass(
                       metrics.bestIpo.pl
                     )}`}
                   >
@@ -658,7 +658,7 @@ const DashboardShell = ({
                     ) : (
                       <div className="flex flex-col">
                         <span
-                          className={`font-mono text-3xl font-bold tracking-tight ${getPLColorClass(
+                          className={`font-mono text-3xl font-bold tracking-tight max-sm:text-2xl max-xl:whitespace-nowrap ${getPLColorClass(
                             metrics.portfolioProfits[portId]
                           )}`}
                         >
@@ -669,16 +669,16 @@ const DashboardShell = ({
                             <span className="text-sm text-ledger-gray">Total IPOs</span>
                             <span className="font-mono text-sm text-white">{count}</span>
                           </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm text-ledger-gray">Best IPO</span>
-                            <span className="text-sm font-medium text-white truncate max-w-[120px] text-right">
+                          <div className="flex items-center justify-between max-xl:items-start max-xl:gap-3">
+                            <span className="text-sm text-ledger-gray max-xl:shrink-0">Best IPO</span>
+                            <span className="min-w-0 text-right text-sm font-medium text-white xl:max-w-[120px] xl:truncate">
                               {best?.name || "-"}
                             </span>
                           </div>
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between max-xl:flex-wrap max-xl:gap-2">
                             <span className="text-sm text-ledger-gray">Best Profit</span>
                             <span
-                              className={`font-mono text-sm font-medium ${getPLColorClass(
+                              className={`font-mono text-sm font-medium max-xl:whitespace-nowrap ${getPLColorClass(
                                 best?.pl || 0
                               )}`}
                             >
@@ -753,7 +753,7 @@ const DashboardShell = ({
                             {rate}% ({m.allottedDemats}/{m.demats})
                           </td>
                           <td
-                            className={`py-3 px-3 font-mono font-semibold ${getPLColorClass(
+                            className={`py-3 px-3 font-mono font-semibold max-xl:whitespace-nowrap ${getPLColorClass(
                               m.profit
                             )}`}
                           >
@@ -809,15 +809,15 @@ const DashboardShell = ({
                     return (
                       <div
                         key={member.name}
-                        className={`flex items-center justify-between pb-3 ${
+                        className={`flex items-center justify-between pb-3 max-xl:gap-2 ${
                           idx !== metrics.memberLeaderboard.length - 1
                             ? "border-b border-white/5"
                             : ""
                         }`}
                       >
-                        <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-4 max-xl:min-w-0 max-xl:gap-2">
                           <div
-                            className={`flex items-center justify-center h-6 w-6 rounded-full font-mono text-xs font-bold ${
+                            className={`flex items-center justify-center h-6 w-6 rounded-full font-mono text-xs font-bold max-xl:shrink-0 ${
                               isTop
                                 ? "bg-ledger-blue/20 text-ledger-blue"
                                 : "bg-white/5 text-ledger-gray"
@@ -832,7 +832,7 @@ const DashboardShell = ({
                           </span>
                         </div>
                         <span
-                          className={`font-mono font-semibold text-lg tracking-tight ${getPLColorClass(
+                          className={`font-mono font-semibold text-lg tracking-tight max-sm:text-sm max-xl:shrink-0 max-xl:whitespace-nowrap ${getPLColorClass(
                             member.total
                           )}`}
                         >
