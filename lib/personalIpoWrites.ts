@@ -11,6 +11,7 @@ import {
   getPersonalIpoSales,
   getPersonalIpoSaleTotalsInPaise,
   getPersonalIpoStatus,
+  isSaleBeforeAllotment,
   shareValueInPaise,
 } from "../src/utils/personalIpoCalculations";
 
@@ -194,6 +195,9 @@ function calculateWrite(
   ]));
   const salesByAccount = new Map<string, number>();
   for (const sale of sales) {
+    if (isSaleBeforeAllotment(sale.date, application.allotmentDate)) {
+      throw new PersonalIpoWriteError("The sale date must be on or after the allotment date.");
+    }
     const sold = (salesByAccount.get(sale.dematId) ?? 0) + sale.shares;
     if (!Number.isSafeInteger(sold) || sold > (sharesByAccount.get(sale.dematId) ?? 0)) {
       throw new PersonalIpoWriteError("The shares sold cannot exceed the allotment for that Demat account.");

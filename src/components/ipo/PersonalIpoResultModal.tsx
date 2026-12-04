@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
 import type { DematAllotmentStatus, DematApplicationDetail, PersonalIpoRecord, PersonalIpoSale } from "../../types/personal-ipo";
-import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
+import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, isSaleBeforeAllotment, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 
@@ -61,13 +61,14 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   };
   const hasSaleCapacity = (sale: PersonalIpoSale, entries: PersonalIpoSale[]) =>
     sale.shares <= remainingShares(sale.dematId, entries, sale.id);
+  const isBeforeAllotment = (sale: PersonalIpoSale) => isSaleBeforeAllotment(sale.date, ipo.allotmentDate);
   const hasUnfinishedSale = (entries: PersonalIpoSale[]) => entries.some((sale) =>
-    !hasValidSaleNumbers(sale) || (requiresSaleDate(sale) && !sale.date) || !hasSaleCapacity(sale, entries));
+    !hasValidSaleNumbers(sale) || (requiresSaleDate(sale) && !sale.date) || isBeforeAllotment(sale) || !hasSaleCapacity(sale, entries));
   const nextAvailableAccount = (entries: PersonalIpoSale[]) =>
     allottedAccounts.find((account) => remainingShares(account.id, entries) > 0);
   const unfinished = hasUnfinishedSale(sales);
   const summary = summarizePersonalIpoSales(
-    sales.filter((sale) => hasValidSaleNumbers(sale) && hasSaleCapacity(sale, sales)), ipo.pricePerShare,
+    sales.filter((sale) => hasValidSaleNumbers(sale) && !isBeforeAllotment(sale) && hasSaleCapacity(sale, sales)), ipo.pricePerShare,
   );
   const sharesHeld = Math.max(0, allottedShares - summary.sharesSold);
 
@@ -106,6 +107,10 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
       }
       if (requiresSaleDate(sale) && !sale.date) {
         setError("Enter the date for each new sale.");
+        return;
+      }
+      if (isBeforeAllotment(sale)) {
+        setError("The sale date must be on or after the allotment date.");
         return;
       }
       if (!hasSaleCapacity(sale, sales)) {
@@ -191,6 +196,8 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
             {sales.map((sale) => {
               const limit = remainingShares(sale.dematId, sales, sale.id);
               const inputId = `${sharesFieldId}-${sale.id}`;
+              const saleDateId = `${inputId}-date`;
+              const earlySale = isBeforeAllotment(sale);
               const exceedsLimit = sale.shares > limit;
               const limitHint = limit === 0 ? "No shares available in this Demat account." :
                 exceedsLimit ? `Only ${limit} shares available in this Demat account.` : "";
@@ -203,9 +210,14 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
                       {allottedAccounts.map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
                     </select>
                   </label>
-                  <label className="text-xs text-ledger-gray">Sale date
-                    <input className={inputClass} type="date" required={requiresSaleDate(sale)} value={sale.date} onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
-                  </label>
+                  <div className="min-w-0 text-xs text-ledger-gray">
+                    <label htmlFor={saleDateId}>Sale date</label>
+                    <input id={saleDateId} className={inputClass} type="date" min={ipo.allotmentDate || undefined}
+                      required={requiresSaleDate(sale)} value={sale.date} aria-invalid={earlySale || undefined}
+                      aria-describedby={earlySale ? `${saleDateId}-hint` : undefined}
+                      onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
+                    {earlySale && <p id={`${saleDateId}-hint`} className="mt-1 text-ledger-amber">Use the allotment date or later.</p>}
+                  </div>
                   <div className="min-w-0 text-xs text-ledger-gray">
                     <label htmlFor={inputId}>Shares sold</label>
                     <div className="flex items-stretch gap-2">

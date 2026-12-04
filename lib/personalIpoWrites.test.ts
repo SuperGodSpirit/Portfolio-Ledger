@@ -81,6 +81,18 @@ test("editing an existing application preserves fees and revalidates the recorde
   assert.throws(() => preparePersonalApplication({ ...edited, applications: edited.applications.slice(1) }, saved), /cannot be removed/);
 });
 
+test("sales can occur on or after the allotment date, and edits cannot move allotment past a recorded sale", () => {
+  const dated = { ...previous, allotmentDate: "2026-12-04" };
+  const saved = { ...dated, ...preparePersonalResults(results, dated) };
+  assert.equal(saved.netProfit, 1_523.6);
+  const [first, second] = results.sales;
+  assert.throws(() => preparePersonalResults({
+    ...results, sales: [{ ...first, date: "2026-12-03" }, second],
+  }, dated), /on or after the allotment date/);
+  const edited = readPersonalApplication({ ...application, allotmentDate: "2026-12-05" }, saved);
+  assert.throws(() => preparePersonalApplication(edited, saved), /on or after the allotment date/);
+});
+
 test("supports historical sales with no sale date and an unchanged fractional price", () => {
   const legacy = {
     ...previous, status: "closed" as const, sales: undefined, sellingPricePerShare: 300.001,

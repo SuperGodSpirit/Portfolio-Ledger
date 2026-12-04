@@ -37,6 +37,9 @@ export const getPersonalIpoSales = (ipo: PersonalIpoRecord): PersonalIpoSale[] =
   }));
 };
 
+export const isSaleBeforeAllotment = (saleDate: string, allotmentDate?: string) =>
+  Boolean(saleDate && allotmentDate && /^\d{4}-\d{2}-\d{2}$/.test(allotmentDate) && saleDate < allotmentDate);
+
 const toPaise = (amount: number) => Math.round(amount * 100);
 export const shareValueInPaise = (price: number, shares: number) => {
   const priceInPaise = toPaise(price);
