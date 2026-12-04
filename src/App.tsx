@@ -79,7 +79,7 @@ const App = () => {
           <Route path="/owner/audit" element={<AuditLogPage basePath="/owner" />} />
           <Route path="/owner/admin" element={<AdminCenter />} />
           <Route path="/owner/reports" element={<ReportsExportPage basePath="/owner" />} />
-          <Route path="/owner/settings" element={<SettingsPage basePath="/owner" />} />
+          <Route path="/owner/settings" element={<SettingsPage />} />
           <Route path="/owner/notifications" element={<NotificationsPage basePath="/owner" />} />
         </Route>
 
@@ -95,7 +95,7 @@ const App = () => {
           <Route path="/manager/audit" element={<AuditLogPage basePath="/manager" />} />
           <Route path="/manager/admin" element={<AdminCenter />} />
           <Route path="/manager/reports" element={<ReportsExportPage basePath="/manager" />} />
-          <Route path="/manager/settings" element={<SettingsPage basePath="/manager" />} />
+          <Route path="/manager/settings" element={<SettingsPage />} />
           <Route path="/manager/notifications" element={<NotificationsPage basePath="/manager" />} />
         </Route>
 
@@ -106,7 +106,7 @@ const App = () => {
           <Route path="/viewer/ipos/:ipoId" element={<IpoDetailViewPage basePath="/viewer" />} />
           <Route path="/viewer/settlements" element={<SettlementCenterPage basePath="/viewer" />} />
           <Route path="/viewer/analytics" element={<AnalyticsPage basePath="/viewer" />} />
-          <Route path="/viewer/settings" element={<SettingsPage basePath="/viewer" />} />
+          <Route path="/viewer/settings" element={<SettingsPage />} />
           <Route path="/viewer/notifications" element={<NotificationsPage basePath="/viewer" />} />
         </Route>
 

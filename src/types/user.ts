@@ -1,7 +1,7 @@
 import type { Timestamp } from "firebase/firestore";
 
 export type UserRole = "owner" | "manager" | "viewer" | "guest";
-export type UserStatus = "pending" | "active" | "deactivated";
+type UserStatus = "pending" | "active" | "deactivated";
 
 export interface NotificationPreferences {
   enabled: boolean;
@@ -28,7 +28,7 @@ export type LedgerUser = {
   updatedAt?: Timestamp | null;
 };
 
-export const isUserRole = (role: unknown): role is UserRole =>
+const isUserRole = (role: unknown): role is UserRole =>
   role === "owner" || role === "manager" || role === "viewer" || role === "guest";
 
 export const normalizeUserRole = (role: unknown): UserRole | null => {

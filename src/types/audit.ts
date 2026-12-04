@@ -1,4 +1,4 @@
-export type AuditEventType = 
+type AuditEventType =
   | "ipo_created" 
   | "ipo_edited" 
   | "ipo_archived" 

@@ -5,7 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import { updatePersonalIpo } from "../../services/personalIpoService";
 import type { PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
 import { getPersonalIpoAllottedShares } from "../../utils/personalIpoCalculations";
-import { CheckCircle2, XCircle, TrendingUp, DollarSign } from "lucide-react";
+import { CheckCircle2, XCircle, TrendingUp } from "lucide-react";
 
 type PersonalIpoResultModalProps = {
   isOpen: boolean;

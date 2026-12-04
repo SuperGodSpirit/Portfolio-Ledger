@@ -7,7 +7,8 @@ import {
   MODEL_PROVIDER, 
   MODEL_VERSION, 
   PROMPT_VERSION, 
-  isValid, 
+  isValid,
+  parseGmp,
   OutlookGenerator 
 } from '../lib/outlookGenerator';
 
@@ -31,12 +32,6 @@ if (getApps().length === 0) {
 }
 
 const db = getFirestore();
-
-function parseGmp(gmpStr: string | null | undefined): number {
-  if (!gmpStr) return 0;
-  const match = gmpStr.match(/[\d.]+/);
-  return match ? parseFloat(match[0]) : 0;
-}
 
 function isSameDayIST(dateStr: string | null | undefined): boolean {
   if (!dateStr) return false;
@@ -86,10 +81,10 @@ async function run() {
     
     let calculatedMinInv = null;
     if (ipo.minInvestment) {
-      const minInv = parseInt(ipo.minInvestment.replace(/[^0-9]/g, ''), 10);
+      const minInv = Number(ipo.minInvestment.replace(/[^0-9.]/g, ''));
       if (!isNaN(minInv)) calculatedMinInv = minInv;
     } else if (ipo.priceBand && ipo.lotSize) {
-      const match = ipo.priceBand.match(/(\d+(\.\d+)?)/g);
+      const match = ipo.priceBand.replace(/,/g, '').match(/(\d+(\.\d+)?)/g);
       const upperPrice = match && match.length > 0 ? parseFloat(match[match.length - 1]) : 0;
       const lotSize = parseInt(ipo.lotSize.replace(/[^0-9]/g, ''), 10);
       if (upperPrice > 0 && !isNaN(lotSize)) {
@@ -125,13 +120,13 @@ async function run() {
       
       if (existingOutlook.status === 'failed') {
         triggerReason = "Retry on Failure";
-      } else if (!triggerStatus.preOpen && isOneDayBeforeIST(ipo.openDate)) {
+      } else if (!triggerStatus.preOpen && isOneDayBeforeIST(ipo.openDateIso ?? ipo.openDate)) {
         triggerReason = "T-1 Open Date";
-      } else if (!triggerStatus.closeDate && isSameDayIST(ipo.closeDate)) {
+      } else if (!triggerStatus.closeDate && isSameDayIST(ipo.closeDateIso ?? ipo.closeDate)) {
         triggerReason = "Close Date";
       } else {
         const oldGmp = existingOutlook.inputSnapshot?.gmp || 0;
-        const changeRatio = Math.abs(currentGmpVal - oldGmp) / Math.max(oldGmp, 1);
+        const changeRatio = Math.abs(currentGmpVal - oldGmp) / Math.max(Math.abs(oldGmp), 1);
         const absChange = Math.abs(currentGmpVal - oldGmp);
         
         if (changeRatio >= 0.15 && absChange >= 10) {

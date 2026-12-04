@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useLocation } from "react-router-dom";
 import { getMarketIpos, getMarketIpoMetadata } from "../services/marketIpoService";
 import type { MarketIpo, MarketIpoFetchMetadata } from "../types/market-ipo";
 import Spinner from "../components/ui/Spinner";
@@ -8,7 +7,7 @@ import { getTrueIpoStatus, filterTrueActiveIpos, filterTrueUpcomingIpos } from "
 import MarketIpoDetailModal from "../components/ipo/MarketIpoDetailModal";
 import ApplyPersonalIpoModal from "../components/ipo/ApplyPersonalIpoModal";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { Plus, UserCheck } from "lucide-react";
+import { Plus } from "lucide-react";
 
 const titleByBasePath = {
   "/owner": "Owner Dashboard",

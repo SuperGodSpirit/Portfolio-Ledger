@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Download, CheckCircle2, XCircle, Clock, Trash2, Edit3, Layers, Wallet, TrendingUp, AlertCircle, FileSpreadsheet } from "lucide-react";
+import { Plus, CheckCircle2, XCircle, Clock, Trash2, Edit3, Layers, Wallet, TrendingUp, FileSpreadsheet } from "lucide-react";
 import CountUp from "react-countup";
 import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
@@ -29,7 +29,7 @@ const PersonalLedgerSection = ({
   onDataChange,
 }: PersonalLedgerSectionProps) => {
   const { ledgerUser } = useAuth();
-  const { isStealthMode, formatStealthMoney, formatStealthName } = useStealth();
+  const { formatStealthMoney, formatStealthName } = useStealth();
   const activeUserId = targetUserId || ledgerUser?.uid;
   const isSelf = activeUserId === ledgerUser?.uid;
 

@@ -1,4 +1,4 @@
-export type MarketIpoStatus = "upcoming" | "active" | "closed" | "listed";
+type MarketIpoStatus = "upcoming" | "active" | "closed" | "listed";
 
 export type MarketIpo = {
   id: string; // The link or a unique slug
@@ -9,6 +9,8 @@ export type MarketIpo = {
   openDate: string | null;
   closeDate: string | null;
   listingDate: string | null;
+  openDateIso?: string | null;
+  closeDateIso?: string | null;
   gmp: string | null;
   status: MarketIpoStatus;
   sourceLink?: string;

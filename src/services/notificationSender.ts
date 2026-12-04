@@ -3,7 +3,7 @@ import { auth } from "../config/firebase";
 export type TargetType = "users" | "role" | "portfolio" | "broadcast";
 export type NotificationCategory = "ipoAlerts" | "settlementAlerts" | "adminAlerts";
 
-export interface SendNotificationPayload {
+interface SendNotificationPayload {
   title: string;
   body: string;
   targetType: TargetType;

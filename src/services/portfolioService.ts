@@ -7,10 +7,8 @@ import {
     getDocs,
     orderBy,
     query,
-    where,
     serverTimestamp,
     setDoc,
-    addDoc,
 } from "firebase/firestore";
 import { db } from "../config/firebase";
 import type { Portfolio, PortfolioId, PortfolioMember, PsrVersion } from "../types/portfolio";
@@ -77,6 +75,6 @@ export const createPsrVersion = async (
         createdAt: serverTimestamp() as any,
     };
 
-    const docRef = await setDoc(doc(psrRef, nextVersion), newVersion);
+    await setDoc(doc(psrRef, nextVersion), newVersion);
     return nextVersion;
 };

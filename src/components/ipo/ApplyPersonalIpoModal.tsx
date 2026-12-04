@@ -4,7 +4,7 @@ import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
 import { createPersonalIpo } from "../../services/personalIpoService";
 import type { PersonalIpoFormValues, DematApplicationDetail } from "../../types/personal-ipo";
-import { CheckCircle2, Plus, Trash2, Wallet, Layers } from "lucide-react";
+import { Plus, Trash2, Wallet, Layers } from "lucide-react";
 
 type ApplyPersonalIpoModalProps = {
   isOpen: boolean;

@@ -22,7 +22,7 @@ export const firebaseConfig = {
   appId: requiredEnv("VITE_FIREBASE_APP_ID"),
 };
 
-export const firebaseApp = initializeApp(firebaseConfig);
+const firebaseApp = initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
 

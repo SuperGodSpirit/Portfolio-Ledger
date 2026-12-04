@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { doc, getDoc, onSnapshot } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import type { IpoOutlook } from "../../types/ipo-outlook";
 import type { IpoDeepDive } from "../../types/ipo-deep-dive";

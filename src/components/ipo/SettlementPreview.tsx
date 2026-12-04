@@ -1,4 +1,3 @@
-import { useMemo } from "react";
 import type { CalculationSnapshot } from "../../types/ipo";
 import { MoveRight } from "lucide-react";
 
@@ -10,7 +9,6 @@ type SettlementPreviewProps = {
 const SettlementPreview = ({ snapshot, onToggleSettlement }: SettlementPreviewProps) => {
   const isProfit = snapshot.totalProfitLoss > 0;
   const isLoss = snapshot.totalProfitLoss < 0;
-  const isNeutral = snapshot.totalProfitLoss === 0;
 
   return (
     <section className="space-y-6 rounded border border-ledger-line bg-ledger-panel p-5">

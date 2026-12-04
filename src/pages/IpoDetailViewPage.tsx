@@ -82,7 +82,7 @@ const IpoDetailViewPage = ({ basePath }: IpoDetailViewPageProps) => {
 
     try {
       if (ledgerUser) {
-        await updateSettlementStatus(ipo.id, instructionId, newStatus, ledgerUser, ipo.ipoName, ipo.portfolioId);
+        await updateSettlementStatus(ipo.id, instructionId, newStatus, ledgerUser, ipo.portfolioId);
       }
     } catch (err) {
       console.error("Failed to update settlement status", err);

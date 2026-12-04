@@ -1,17 +1,15 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import { collection, doc, updateDoc, setDoc, serverTimestamp, getDocs } from "firebase/firestore";
 import { db } from "../../config/firebase";
 import type { Portfolio, PortfolioMember } from "../../types/portfolio";
 import { getPortfolios, createPsrVersion } from "../../services/portfolioService";
 import { useAuth } from "../../context/AuthContext";
-import Spinner from "../ui/Spinner";
 import { Briefcase, Archive, Plus, Users, Save, X, ShieldAlert } from "lucide-react";
 
 const PortfolioManagement = () => {
     const { firebaseUser } = useAuth();
     const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
     const [allUsers, setAllUsers] = useState<{uid: string, name: string, status: string}[]>([]);
-    const [loading, setLoading] = useState(true);
     const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
 
     const [editMembers, setEditMembers] = useState<PortfolioMember[]>([]);
@@ -26,7 +24,6 @@ const PortfolioManagement = () => {
     const [showArchived, setShowArchived] = useState(false);
 
     const fetchData = async () => {
-        setLoading(true);
         try {
             const [ports, usersSnap] = await Promise.all([
                 getPortfolios(),
@@ -40,8 +37,6 @@ const PortfolioManagement = () => {
             })));
         } catch (error) {
             console.error(error);
-        } finally {
-            setLoading(false);
         }
     };
 

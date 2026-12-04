@@ -14,7 +14,7 @@ export interface DeepDiveSourceSnapshot {
   };
 }
 
-export interface IpoDeepDiveMetadata {
+interface IpoDeepDiveMetadata {
   generatedAt: number;
   generationTimeMs: number;
   generatorVersion: number;

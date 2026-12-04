@@ -1,6 +1,5 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import Button from "./Button";
 
 type ModalProps = {
   title: string;

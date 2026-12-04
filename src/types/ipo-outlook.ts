@@ -1,6 +1,6 @@
 import { Timestamp } from "firebase/firestore";
 
-export type ScenarioRange = {
+type ScenarioRange = {
   min: number;
   max: number;
   probability?: "Low" | "Moderate" | "High";

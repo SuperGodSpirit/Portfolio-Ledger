@@ -1,7 +1,11 @@
-import { IpoRecord } from "../types/ipo";
-
 export const getTrueIpoStatus = (ipo: any): string => {
-  let status = ipo.status;
+  const status = ipo.status;
+
+  if (ipo.openDateIso && ipo.closeDateIso && (status === 'active' || status === 'upcoming')) {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    if (ipo.closeDateIso < today) return 'closed';
+    return ipo.openDateIso <= today ? 'active' : 'upcoming';
+  }
   
   if (ipo.openDate && ipo.closeDate && (status === 'active' || status === 'upcoming')) {
     const currentYear = new Date().getFullYear();

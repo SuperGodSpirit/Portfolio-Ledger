@@ -6,7 +6,8 @@ import {
   MODEL_PROVIDER, 
   MODEL_VERSION, 
   PROMPT_VERSION, 
-  isValid, 
+  isValid,
+  parseGmp,
   OutlookGenerator 
 } from "../../lib/outlookGenerator";
 
@@ -35,7 +36,7 @@ const initializeFirebase = () => {
   }
 };
 
-export const handler: Handler = async (event, context) => {
+export const handler: Handler = async (event) => {
   if (event.httpMethod !== "POST") {
     return { statusCode: 405, body: JSON.stringify({ error: "Method Not Allowed" }) };
   }
@@ -118,12 +119,6 @@ export const handler: Handler = async (event, context) => {
     }
     const ipoData = ipoDoc.data();
 
-    function parseGmp(gmpStr: string | null | undefined): number {
-      if (!gmpStr) return 0;
-      const match = gmpStr.match(/[\d.]+/);
-      return match ? parseFloat(match[0]) : 0;
-    }
-    
     const currentGmpVal = parseGmp(ipoData?.gmp);
 
     // Set status to generating

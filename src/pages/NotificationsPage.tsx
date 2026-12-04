@@ -1,6 +1,5 @@
 import { Bell, AlertTriangle, Shield, CheckCircle, Info } from "lucide-react";
 import DashboardLayout from "../layouts/DashboardLayout";
-import { useAuth } from "../context/AuthContext";
 import { useInAppNotifications } from "../hooks/useInAppNotifications";
 import type { NotificationCategory } from "../types/notification";
 import Button from "../components/ui/Button";
@@ -10,7 +9,6 @@ interface NotificationsPageProps {
 }
 
 export default function NotificationsPage({ basePath }: NotificationsPageProps) {
-  const { ledgerUser } = useAuth();
   // Fetch up to 100 for the full page
   const { notifications, unreadCount, markAllAsRead, localLastReadStr } = useInAppNotifications(100);
 

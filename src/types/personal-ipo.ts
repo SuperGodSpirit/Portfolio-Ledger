@@ -1,6 +1,6 @@
 import type { Timestamp } from "firebase/firestore";
 
-export type PersonalIpoStatus = "applied" | "allotted" | "not_allotted" | "closed";
+type PersonalIpoStatus = "applied" | "allotted" | "not_allotted" | "closed";
 
 export type DematApplicationDetail = {
   id: string; // e.g. "demat-1"

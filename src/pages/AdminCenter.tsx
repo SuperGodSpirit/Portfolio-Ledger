@@ -5,12 +5,10 @@ import UserManagement from "../components/admin/UserManagement";
 import PortfolioManagement from "../components/admin/PortfolioManagement";
 import NotificationsTab from "../components/admin/NotificationsTab";
 import DatabaseMaintenance from "../components/admin/DatabaseMaintenance";
-import { useAuth } from "../context/AuthContext";
 import { Database } from "lucide-react";
 
 const AdminCenter = () => {
     const [activeTab, setActiveTab] = useState<"users" | "portfolios" | "notifications" | "database">("users");
-    const { ledgerUser } = useAuth();
 
     return (
         <DashboardLayout title="Dashboard" subtitle="Admin Center">

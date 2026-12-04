@@ -1,4 +1,4 @@
-import { ArrowLeft, MoveRight, WalletCards, Search } from "lucide-react";
+import { ArrowLeft, MoveRight, WalletCards } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import Spinner from "../components/ui/Spinner";
@@ -32,7 +32,6 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [searchTerm, setSearchTerm] = useState("");
   const [portfolioFilter, setPortfolioFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<string>("all"); // all, pending, settled
 
@@ -77,7 +76,7 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
     try {
       const targetIpo = ipos.find(i => i.id === ipoId);
       if (targetIpo && ledgerUser) {
-        await updateSettlementStatus(ipoId, instructionId, newStatus, ledgerUser, targetIpo.ipoName, targetIpo.portfolioId);
+        await updateSettlementStatus(ipoId, instructionId, newStatus, ledgerUser, targetIpo.portfolioId);
       }
     } catch (err) {
       console.error("Failed to update settlement status", err);

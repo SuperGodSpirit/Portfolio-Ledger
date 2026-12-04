@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import DashboardLayout from "../layouts/DashboardLayout";
 import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
@@ -6,11 +6,7 @@ import { updateNotificationPreferences, requestNotificationPermission } from "..
 import type { NotificationPreferences } from "../types/user";
 import { Bell, BellOff } from "lucide-react";
 
-interface SettingsPageProps {
-  basePath: string;
-}
-
-const SettingsPage: React.FC<SettingsPageProps> = ({ basePath }) => {
+const SettingsPage = () => {
   const { ledgerUser } = useAuth();
   const [preferences, setPreferences] = useState<NotificationPreferences>({
     enabled: false,
@@ -19,7 +15,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ basePath }) => {
     adminAlerts: false,
   });
   const [loading, setLoading] = useState(false);
-  const [permissionGranted, setPermissionGranted] = useState(Notification.permission === "granted");
 
   useEffect(() => {
     if (ledgerUser?.notifications) {
@@ -40,7 +35,6 @@ const SettingsPage: React.FC<SettingsPageProps> = ({ basePath }) => {
     
     if (preferences.enabled && Notification.permission !== "granted") {
       const granted = await requestNotificationPermission(ledgerUser.uid);
-      setPermissionGranted(granted);
       if (!granted) {
         alert("Please enable notification permissions in your browser to receive alerts.");
         setLoading(false);

@@ -27,6 +27,11 @@ Rules:
 6. Do NOT include investment advice, recommendations, buy signals, or ratings.
 7. Return JSON only.`;
 
+export function parseGmp(value: string | null | undefined): number {
+  const match = value?.replace(/[,\s]/g, "").replace(/\u2212/g, "-").match(/-?\d+(?:\.\d+)?/);
+  return match ? Number(match[0]) : 0;
+}
+
 export function isValid(outlook: any, inputSnapshot: any) {
   if (outlook.confidenceScore < 0 || outlook.confidenceScore > 100) return false;
   if (outlook.bearCase.min > outlook.bearCase.max) return false;

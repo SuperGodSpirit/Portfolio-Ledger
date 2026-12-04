@@ -3,7 +3,7 @@ import type { Timestamp } from "firebase/firestore";
 export type MemberCode = string;
 export type PortfolioId = string;
 
-export type PortfolioStatus = "active" | "archived";
+type PortfolioStatus = "active" | "archived";
 
 export type PortfolioMember = {
   uid?: string; // Canonical identifier going forward
@@ -32,11 +32,4 @@ export type PsrVersion = {
   createdByUid: string;
   createdAt: Timestamp | null;
   updatedAt?: Timestamp | null;
-};
-
-export const memberDisplayNames: Record<string, string> = {
-  P: "Prem",
-  H: "Himanshu",
-  Ana: "Anamika",
-  Ag: "Angat",
 };

@@ -6,7 +6,6 @@ import {
   getDocFromServer,
   getDocs,
   getDocsFromServer,
-  orderBy,
   query,
   serverTimestamp,
   updateDoc,
@@ -25,7 +24,7 @@ const getIpoCacheKeys = (uid: string) => ({
 });
 const CACHE_DURATION_MS = 1000 * 60 * 60; // 1 hour
 
-export const clearIpoCache = (uid: string) => {
+const clearIpoCache = (uid: string) => {
   const keys = getIpoCacheKeys(uid);
   sessionStorage.removeItem(keys.data);
   sessionStorage.removeItem(keys.time);
@@ -153,7 +152,6 @@ export const updateSettlementStatus = async (
   instructionId: string,
   status: "pending" | "settled",
   user: LedgerUser,
-  ipoName: string,
   portfolioId: string
 ) => {
   const ipoRef = doc(db, "ipos", ipoId);
