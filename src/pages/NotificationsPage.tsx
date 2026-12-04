@@ -39,6 +39,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
     <DashboardLayout
       title="Notification Center"
       subtitle="Your recent alerts and messages"
+      phoneTitle="Inbox"
       basePath={basePath}
       headerRight={
         unreadCount > 0 ? (
@@ -57,7 +58,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
       {(loadError || readError) && (
         <p role="status" className="mb-4 text-sm text-ledger-amber">{readError || loadError}</p>
       )}
-      <div className="bg-[#151a20] rounded-2xl border border-ledger-line shadow-xl overflow-hidden">
+      <div className="phone-inbox bg-[#151a20] rounded-2xl border border-ledger-line shadow-xl overflow-hidden">
         {isLoading && notifications.length === 0 ? (
           <p role="status" className="p-8 text-center text-sm text-ledger-gray">Loading notifications…</p>
         ) : loadError && notifications.length === 0 ? (
@@ -78,6 +79,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
               return (
                 <div 
                   key={notif.id} 
+                  data-unread={unread}
                   className={`flex gap-3 p-4 transition-colors hover:bg-white/[0.02] sm:gap-6 sm:p-6 ${
                     unread ? 'bg-white/[0.01]' : ''
                   }`}

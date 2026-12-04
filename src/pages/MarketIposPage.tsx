@@ -1,13 +1,15 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { getMarketIpos, getMarketIpoMetadata } from "../services/marketIpoService";
 import type { MarketIpo, MarketIpoFetchMetadata } from "../types/market-ipo";
 import Spinner from "../components/ui/Spinner";
 import Button from "../components/ui/Button";
 import { getTrueIpoStatus, filterTrueActiveIpos, filterTrueUpcomingIpos } from "../utils/ipoUtils";
-import MarketIpoDetailModal from "../components/ipo/MarketIpoDetailModal";
-import ApplyPersonalIpoModal from "../components/ipo/ApplyPersonalIpoModal";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { Plus } from "lucide-react";
+import { usePhoneLayout } from "../hooks/usePhoneLayout";
+
+const MarketIpoDetailModal = lazy(() => import("../components/ipo/MarketIpoDetailModal"));
+const ApplyPersonalIpoModal = lazy(() => import("../components/ipo/ApplyPersonalIpoModal"));
 
 const titleByBasePath = {
   "/owner": "Owner Dashboard",
@@ -21,6 +23,8 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
   const [loading, setLoading] = useState(true);
   const [selectedIpo, setSelectedIpo] = useState<MarketIpo | null>(null);
   const [isManualApplyOpen, setIsManualApplyOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<"active" | "upcoming" | "closed">("active");
+  const isPhone = usePhoneLayout();
   
   useEffect(() => {
     const fetchData = async () => {
@@ -45,6 +49,11 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
   const recentIpos = ipos.filter(i => getTrueIpoStatus(i) === 'closed' || getTrueIpoStatus(i) === 'listed')
                           .sort((a, b) => new Date(b.closeDate || 0).getTime() - new Date(a.closeDate || 0).getTime())
                           .slice(0, 5);
+  const sections = [
+    { id: "active", tab: "Active", title: "Active IPOs", rows: activeIpos, empty: "No active IPOs found." },
+    { id: "upcoming", tab: "Upcoming", title: "Upcoming IPOs", rows: upcomingIpos, empty: "No upcoming IPOs found." },
+    { id: "closed", tab: "Recent", title: "Recently Closed (Last 5)", rows: recentIpos, empty: "No recent IPOs found." },
+  ] as const;
 
   if (loading) {
     return (
@@ -64,7 +73,7 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
     });
   };
 
-  const IpoCard = ({ ipo }: { ipo: MarketIpo }) => {
+  const renderIpo = (ipo: MarketIpo) => {
     let gmpVal: number | null = null;
     if (ipo.gmp && ipo.gmp !== 'N/A' && ipo.gmp !== '-') {
       const match = ipo.gmp.match(/(-?\d+(\.\d+)?)/);
@@ -74,21 +83,23 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
     }
 
     return (
-      <div 
-        className="cursor-pointer rounded border border-ledger-line bg-ledger-panel p-4 transition-all hover:border-ledger-primary hover:shadow-lg"
+      <button
+        key={ipo.id}
+        type="button"
+        className="phone-market-card block w-full cursor-pointer rounded border border-ledger-line bg-ledger-panel p-4 text-left transition-all hover:border-ledger-primary hover:shadow-lg"
         onClick={() => setSelectedIpo(ipo)}
       >
-        <div className="flex items-start justify-between">
-          <h3 className="font-semibold text-white pr-2">{ipo.name}</h3>
-          <div className="text-right">
+        <span className="flex items-start justify-between">
+          <span className="font-semibold text-white pr-2">{ipo.name}</span>
+          <span className="text-right">
             <span className="block text-sm font-medium text-white">{ipo.priceBand !== 'N/A' && ipo.priceBand !== '-' ? `₹${ipo.priceBand.replace(/[^0-9.-]/g, '')}` : 'N/A'}</span>
             <span className="block text-xs text-ledger-muted mt-0.5">
               Min: <span className="text-white">{ipo.minInvestment ? (ipo.minInvestment.startsWith('₹') ? ipo.minInvestment : `₹${ipo.minInvestment}`) : 'N/A'}</span>
             </span>
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between text-xs text-ledger-muted">
-          <div>
+          </span>
+        </span>
+        <span className="mt-3 flex items-center justify-between text-xs text-ledger-muted">
+          <span>
             <span className="block">Close: {ipo.closeDate || 'N/A'}</span>
             <span className="block mt-0.5">
               GMP:{' '}
@@ -104,14 +115,14 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
                 {ipo.gmp || 'N/A'}
               </span>
             </span>
-          </div>
-          <div className="text-right">
+          </span>
+          <span className="text-right">
             <span className="inline-block rounded bg-[#0a0d11] px-2 py-1 uppercase text-[10px] tracking-wider border border-ledger-line text-[#8793a3]">
               {ipo.status}
             </span>
-          </div>
-        </div>
-      </div>
+          </span>
+        </span>
+      </button>
     );
   };
 
@@ -142,53 +153,36 @@ const MarketIposPage = ({ basePath, canApply = true }: { basePath: string, canAp
           <strong>Important:</strong> Market information is provided for informational and research purposes only. Portfolio Ledger does not recommend, endorse, solicit, or advise participation in any IPO or security.
         </p>
       </div>
+      {isPhone && (
+        <div className="phone-market-tabs" role="group" aria-label="IPO status">
+          {sections.map(({ id, tab }) => (
+            <button type="button" key={id} aria-pressed={id === activeSection}
+              onClick={() => setActiveSection(id)}>{tab}</button>
+          ))}
+        </div>
+      )}
       <div className="space-y-8">
-        <div>
-          <h2 className="mb-4 text-2xl font-bold text-white border-b border-ledger-line pb-2 text-center">Active IPOs</h2>
-          {activeIpos.length === 0 ? (
-            <p className="text-sm text-ledger-muted text-center">No active IPOs found.</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {activeIpos.map(ipo => <IpoCard key={ipo.id} ipo={ipo} />)}
-            </div>
-          )}
-        </div>
-
-        <div>
-          <h2 className="mb-4 text-2xl font-bold text-white border-b border-ledger-line pb-2 text-center">Upcoming IPOs</h2>
-          {upcomingIpos.length === 0 ? (
-            <p className="text-sm text-ledger-muted text-center">No upcoming IPOs found.</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {upcomingIpos.map(ipo => <IpoCard key={ipo.id} ipo={ipo} />)}
-            </div>
-          )}
-        </div>
-
-        <div>
-          <h2 className="mb-4 text-2xl font-bold text-white border-b border-ledger-line pb-2 text-center">Recently Closed (Last 5)</h2>
-          {recentIpos.length === 0 ? (
-            <p className="text-sm text-ledger-muted text-center">No recent IPOs found.</p>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {recentIpos.map(ipo => <IpoCard key={ipo.id} ipo={ipo} />)}
-            </div>
-          )}
-        </div>
+        {sections.filter(({ id }) => !isPhone || id === activeSection).map(({ id, title, rows, empty }) => (
+          <section key={id} aria-label={title}>
+            {!isPhone && <h2 className="mb-4 border-b border-ledger-line pb-2 text-center text-2xl font-bold text-white">{title}</h2>}
+            {rows.length === 0 ? (
+              <p className="text-center text-sm text-ledger-muted max-sm:text-[#adb8ac]">{empty}</p>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map(renderIpo)}</div>
+            )}
+          </section>
+        ))}
       </div>
 
-      <MarketIpoDetailModal 
-        isOpen={!!selectedIpo}
-        onClose={() => setSelectedIpo(null)}
-        ipo={selectedIpo}
-        canApply={canApply}
-        basePath={basePath}
-      />
-
-      <ApplyPersonalIpoModal
-        isOpen={isManualApplyOpen}
-        onClose={() => setIsManualApplyOpen(false)}
-      />
+      <Suspense fallback={<p className="mt-3 text-sm text-ledger-gray" role="status">Opening…</p>}>
+        {selectedIpo && (
+          <MarketIpoDetailModal isOpen onClose={() => setSelectedIpo(null)}
+            ipo={selectedIpo} canApply={canApply} basePath={basePath} />
+        )}
+        {isManualApplyOpen && (
+          <ApplyPersonalIpoModal isOpen onClose={() => setIsManualApplyOpen(false)} />
+        )}
+      </Suspense>
     </DashboardLayout>
   );
 };

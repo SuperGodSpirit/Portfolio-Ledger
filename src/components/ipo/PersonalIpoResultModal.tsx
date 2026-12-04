@@ -271,7 +271,7 @@ const PersonalIpoResultModal = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 max-xl:flex-wrap pt-2">
+        <div className="phone-form-actions flex justify-end gap-3 max-xl:flex-wrap pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

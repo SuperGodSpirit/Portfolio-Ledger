@@ -147,7 +147,7 @@ const PersonalLedgerSection = ({
   return (
     <div className="space-y-6">
       {/* Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="phone-personal-metrics grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Personal Profit */}
         <div className="rounded-2xl border border-ledger-line bg-[#0a0d11] p-6 relative overflow-hidden flex flex-col justify-between">
           <div>
@@ -214,7 +214,7 @@ const PersonalLedgerSection = ({
       </div>
 
       {/* Action Bar & Filters */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
+      <div className="phone-personal-filters flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
         {/* Status Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 bg-[#0e1318] p-1 rounded-lg border border-ledger-line">
           {[
@@ -226,6 +226,8 @@ const PersonalLedgerSection = ({
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={filterStatus === tab.id}
               onClick={() => setFilterStatus(tab.id)}
               className={`px-3 py-1.5 rounded text-xs font-medium transition ${
                 filterStatus === tab.id
@@ -308,7 +310,7 @@ const PersonalLedgerSection = ({
               {filteredIpos.map((ipo) => {
                 const allottedCost = getPersonalIpoAllottedShares(ipo) * ipo.pricePerShare;
                 return (
-                  <tr key={ipo.id} role="row" className="transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
+                  <tr key={ipo.id} role="row" className="phone-personal-row transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
                     <td role="cell" className="col-span-2 px-4 py-3.5 max-xl:p-0">
                       <span className="font-semibold text-white block">{ipo.ipoName}</span>
                       <span className="text-[10px] text-ledger-gray">

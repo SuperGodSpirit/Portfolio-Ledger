@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
 import type { IpoDeepDive } from "../types/ipo-deep-dive";
-import { Loader2, Download, ShieldAlert, CheckCircle2, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeft, Loader2, Download, ShieldAlert, CheckCircle2, AlertTriangle, ChevronDown, ChevronUp } from "lucide-react";
 import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer } from "recharts";
+import { useAuth } from "../context/AuthContext";
 
 const AccordionItem = ({ title, children, defaultOpen = false }: { title: string, children: React.ReactNode, defaultOpen?: boolean }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
@@ -28,9 +29,11 @@ const AccordionItem = ({ title, children, defaultOpen = false }: { title: string
 
 export default function DeepDiveReport() {
   const { id } = useParams<{ id: string }>();
+  const { ledgerUser } = useAuth();
   const [reportDoc, setReportDoc] = useState<IpoDeepDive | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const marketPath = ledgerUser ? `/${ledgerUser.role}/market` : "/";
 
   useEffect(() => {
     const fetchReport = async () => {
@@ -63,9 +66,12 @@ export default function DeepDiveReport() {
 
   if (error || !reportDoc || reportDoc.status !== 'completed' || !reportDoc.report) {
     return (
-      <div className="min-h-screen bg-ledger-bg flex items-center justify-center flex-col gap-4">
+      <div className="min-h-screen bg-ledger-bg flex items-center justify-center flex-col gap-4 max-sm:px-4 max-sm:text-center">
         <ShieldAlert className="h-12 w-12 text-red-500" />
         <p className="text-white text-lg">{error || "Report is generating or failed."}</p>
+        <Link to={marketPath} className="hidden min-h-11 items-center gap-2 text-ledger-green max-sm:inline-flex">
+          <ArrowLeft size={17} aria-hidden="true" /> Market IPOs
+        </Link>
       </div>
     );
   }
@@ -86,6 +92,9 @@ export default function DeepDiveReport() {
     <div className="min-h-screen bg-ledger-bg pb-20 font-sans text-ledger-text max-xl:[overflow-wrap:anywhere] print:bg-white print:text-black">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-ledger-panel/90 backdrop-blur-md border-b border-ledger-line p-4 print:static print:bg-white print:border-b-2 print:border-gray-800">
+        <Link to={marketPath} className="hidden min-h-11 items-center gap-2 text-sm text-ledger-green max-sm:inline-flex print:hidden">
+          <ArrowLeft size={17} aria-hidden="true" /> Market IPOs
+        </Link>
         <div className="mx-auto flex max-w-5xl items-center justify-between max-xl:items-start max-xl:gap-3">
           <div className="max-xl:min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-white print:text-black">

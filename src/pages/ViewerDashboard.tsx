@@ -6,15 +6,14 @@ import NotificationPromptCard from "../components/dashboard/NotificationPromptCa
 import PersonalLedgerSection from "../components/personal/PersonalLedgerSection";
 import { User, Users } from "lucide-react";
 
-const ViewerDashboard = () => {
+const ViewerDashboard = ({ initialTab = "personal" }: { initialTab?: "personal" | "groups" }) => {
   const { ledgerUser } = useAuth();
   const [selectedPortfolio, setSelectedPortfolio] = useState<string>("all");
   const portfolios = ledgerUser?.portfolios || [];
   const hasGroupPortfolios = portfolios.length > 0;
 
-  // If user has group portfolios, allow toggling between personal and group
   const [activeTab, setActiveTab] = useState<"personal" | "groups">(
-    hasGroupPortfolios ? "personal" : "personal"
+    hasGroupPortfolios ? initialTab : "personal"
   );
 
   const formatPortfolioName = (id: string) => {

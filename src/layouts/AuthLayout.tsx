@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ShieldCheck, Lock, Activity } from "lucide-react";
 
 const AuthLayout = ({ children }: { children: ReactNode }) => (
-  <main className="min-h-screen bg-ledger-ink text-ledger-steel">
+  <main className="phone-auth min-h-screen bg-ledger-ink text-ledger-steel">
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
       <section className="flex items-center justify-center px-6 py-10 sm:px-10 lg:px-14">
         <div className="w-full max-w-md">{children}</div>

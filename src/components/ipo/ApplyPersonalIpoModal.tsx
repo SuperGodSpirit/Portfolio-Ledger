@@ -1,4 +1,4 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, useId, FormEvent } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
@@ -26,6 +26,7 @@ const ApplyPersonalIpoModal = ({
   prefill,
 }: ApplyPersonalIpoModalProps) => {
   const { ledgerUser, firebaseUser } = useAuth();
+  const fieldId = useId();
   const [ipoName, setIpoName] = useState("");
   const [category, setCategory] = useState<"retail" | "shni" | "bhni" | "other">("retail");
   const [lotSize, setLotSize] = useState<number>(1);
@@ -124,10 +125,11 @@ const ApplyPersonalIpoModal = ({
     <Modal title="Record Personal IPO Application" isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
         <div>
-          <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+          <label htmlFor={`${fieldId}-name`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
             IPO Name
           </label>
           <input
+            id={`${fieldId}-name`}
             type="text"
             className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3.5 text-white outline-none focus:border-ledger-primary transition"
             placeholder="e.g. Tata Technologies"
@@ -137,12 +139,13 @@ const ApplyPersonalIpoModal = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="phone-result-fields grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-category`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Category
             </label>
             <select
+              id={`${fieldId}-category`}
               value={category}
               onChange={(e) => setCategory(e.target.value as any)}
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary"
@@ -154,11 +157,13 @@ const ApplyPersonalIpoModal = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-price`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Price / Share (₹)
             </label>
             <input
+              id={`${fieldId}-price`}
               type="number"
+              inputMode="decimal"
               min="1"
               step="any"
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
@@ -169,11 +174,13 @@ const ApplyPersonalIpoModal = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-lot`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Shares Per Lot
             </label>
             <input
+              id={`${fieldId}-lot`}
               type="number"
+              inputMode="numeric"
               min="1"
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
               placeholder="e.g. 30"
@@ -185,10 +192,11 @@ const ApplyPersonalIpoModal = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+          <label htmlFor={`${fieldId}-date`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
             Expected Allotment Date (Optional)
           </label>
           <input
+            id={`${fieldId}-date`}
             type="date"
             className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary"
             value={allotmentDate}
@@ -228,6 +236,7 @@ const ApplyPersonalIpoModal = ({
                 </span>
                 <input
                   type="text"
+                  aria-label={`Demat account ${idx + 1} name`}
                   value={app.label}
                   onChange={(e) => handleLabelChange(idx, e.target.value)}
                   placeholder={`Demat #${idx + 1} Nickname`}
@@ -237,6 +246,7 @@ const ApplyPersonalIpoModal = ({
                   <button
                     type="button"
                     onClick={() => handleRemoveDemat(idx)}
+                    aria-label={`Remove Demat account ${idx + 1}`}
                     className="p-1.5 text-ledger-gray hover:text-ledger-red transition"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -272,7 +282,7 @@ const ApplyPersonalIpoModal = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 max-xl:flex-wrap pt-2">
+        <div className="phone-form-actions flex justify-end gap-3 max-xl:flex-wrap pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

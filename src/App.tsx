@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import ProtectedRoute from "./routes/ProtectedRoute";
 import RoleRedirect from "./routes/RoleRedirect";
 import Spinner from "./components/ui/Spinner";
+import { usePhoneLayout } from "./hooks/usePhoneLayout";
 
 // Lazy load all pages
 const AddIpoPage = React.lazy(() => import("./pages/AddIpoPage"));
@@ -27,6 +28,13 @@ const PendingAccess = React.lazy(() => import("./pages/PendingAccess"));
 const DeactivatedAccess = React.lazy(() => import("./pages/DeactivatedAccess"));
 const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
 const DeepDiveReport = React.lazy(() => import("./pages/DeepDiveReport"));
+const PhoneHome = React.lazy(() => import("./pages/PhoneHome"));
+const PersonalLedgerPage = React.lazy(() => import("./pages/PersonalLedgerPage"));
+
+const RoleHome = ({ desktop: Desktop }: { desktop: React.ComponentType }) => {
+  const isPhone = usePhoneLayout();
+  return isPhone ? <PhoneHome /> : <Desktop />;
+};
 
 const App = () => {
   return (
@@ -49,7 +57,9 @@ const App = () => {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
-          <Route path="/owner" element={<OwnerDashboard />} />
+          <Route path="/owner" element={<RoleHome desktop={OwnerDashboard} />} />
+          <Route path="/owner/personal" element={<PersonalLedgerPage />} />
+          <Route path="/owner/groups" element={<OwnerDashboard />} />
           <Route path="/owner/market" element={<MarketIposPage basePath="/owner" canApply={true} />} />
           <Route path="/owner/ipos" element={<IpoHistoryPage basePath="/owner" />} />
           <Route path="/owner/ipos/add" element={<AddIpoPage basePath="/owner" />} />
@@ -65,7 +75,9 @@ const App = () => {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={["manager"]} />}>
-          <Route path="/manager" element={<ManagerDashboard />} />
+          <Route path="/manager" element={<RoleHome desktop={ManagerDashboard} />} />
+          <Route path="/manager/personal" element={<PersonalLedgerPage />} />
+          <Route path="/manager/groups" element={<ManagerDashboard />} />
           <Route path="/manager/market" element={<MarketIposPage basePath="/manager" canApply={true} />} />
           <Route path="/manager/ipos" element={<IpoHistoryPage basePath="/manager" />} />
           <Route path="/manager/ipos/add" element={<AddIpoPage basePath="/manager" />} />
@@ -81,7 +93,9 @@ const App = () => {
         </Route>
 
         <Route element={<ProtectedRoute allowedRoles={["viewer"]} />}>
-          <Route path="/viewer" element={<ViewerDashboard />} />
+          <Route path="/viewer" element={<RoleHome desktop={ViewerDashboard} />} />
+          <Route path="/viewer/personal" element={<PersonalLedgerPage />} />
+          <Route path="/viewer/groups" element={<ViewerDashboard initialTab="groups" />} />
           <Route path="/viewer/market" element={<MarketIposPage basePath="/viewer" canApply={false} />} />
           <Route path="/viewer/ipos" element={<IpoHistoryPage basePath="/viewer" />} />
           <Route path="/viewer/ipos/:ipoId" element={<IpoDetailViewPage basePath="/viewer" />} />

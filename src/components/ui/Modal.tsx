@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
+import { usePhoneLayout } from "../../hooks/usePhoneLayout";
+import PhoneSheet from "../phone/PhoneSheet";
 
 type ModalProps = {
   title: string;
@@ -10,7 +12,9 @@ type ModalProps = {
 };
 
 const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: ModalProps) => {
+  const isPhone = usePhoneLayout();
   useEffect(() => {
+    if (isPhone) return;
     if (isOpen) {
       document.body.style.overflow = 'hidden';
     } else {
@@ -20,10 +24,14 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
     return () => {
       document.body.style.overflow = 'unset';
     };
-  }, [isOpen]);
+  }, [isOpen, isPhone]);
 
   if (!isOpen) {
     return null;
+  }
+
+  if (isPhone) {
+    return <PhoneSheet title={title} isOpen={isOpen} onClose={onClose}>{children}</PhoneSheet>;
   }
 
   return (

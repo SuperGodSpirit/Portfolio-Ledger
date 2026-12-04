@@ -9,8 +9,6 @@ import {
   updateDoc,
   where,
 } from "firebase/firestore";
-import ExcelJS from "exceljs";
-import saveAs from "file-saver";
 import { db } from "../config/firebase";
 import type { PersonalIpoFormValues, PersonalIpoRecord } from "../types/personal-ipo";
 import type { LedgerUser } from "../types/user";
@@ -139,6 +137,10 @@ export const exportPersonalRealizedGains = async (
   user: LedgerUser,
   ipos: PersonalIpoRecord[]
 ): Promise<void> => {
+  const [{ default: ExcelJS }, { default: saveAs }] = await Promise.all([
+    import("exceljs"),
+    import("file-saver"),
+  ]);
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Portfolio Ledger";
   workbook.created = new Date();

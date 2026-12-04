@@ -51,14 +51,14 @@ const SettingsPage = () => {
   };
 
   return (
-    <DashboardLayout title="Settings" subtitle="Manage your preferences" headerRight={<AppVersion />}>
+    <DashboardLayout title="Settings" subtitle="Manage your preferences" phoneTitle="Settings" headerRight={<AppVersion />}>
       <div className="flex flex-col h-full max-w-4xl mx-auto space-y-6">
-        <div>
+        <div className="max-sm:hidden">
           <h1 className="text-3xl font-bold text-gray-900">Settings</h1>
           <p className="mt-2 text-sm text-gray-600">Manage your account and application preferences.</p>
         </div>
 
-        <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className="phone-settings bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
           <div className="p-6 border-b border-gray-100">
             <h2 className="text-xl font-semibold text-gray-800 flex items-center">
               {preferences.enabled ? <Bell className="w-5 h-5 mr-2 text-indigo-600" /> : <BellOff className="w-5 h-5 mr-2 text-gray-400" />}
@@ -77,6 +77,7 @@ const SettingsPage = () => {
                 type="button"
                 className={`${preferences.enabled ? 'bg-indigo-600' : 'bg-gray-200'} relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2`}
                 role="switch"
+                aria-label="Enable notifications"
                 aria-checked={preferences.enabled}
                 onClick={() => handleToggle("enabled")}
               >
@@ -96,6 +97,9 @@ const SettingsPage = () => {
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-label="IPO alerts"
+                    aria-checked={preferences.ipoAlerts}
                     className={`${preferences.ipoAlerts ? 'bg-indigo-600' : 'bg-gray-200'} relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out`}
                     onClick={() => handleToggle("ipoAlerts")}
                   >
@@ -110,6 +114,9 @@ const SettingsPage = () => {
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-label="Settlement alerts"
+                    aria-checked={preferences.settlementAlerts}
                     className={`${preferences.settlementAlerts ? 'bg-indigo-600' : 'bg-gray-200'} relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out`}
                     onClick={() => handleToggle("settlementAlerts")}
                   >
@@ -124,6 +131,9 @@ const SettingsPage = () => {
                   </div>
                   <button
                     type="button"
+                    role="switch"
+                    aria-label="Admin alerts"
+                    aria-checked={preferences.adminAlerts}
                     className={`${preferences.adminAlerts ? 'bg-indigo-600' : 'bg-gray-200'} relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out`}
                     onClick={() => handleToggle("adminAlerts")}
                   >

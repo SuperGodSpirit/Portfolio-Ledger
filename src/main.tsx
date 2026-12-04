@@ -9,6 +9,7 @@ import { NotificationInboxProvider } from "./hooks/useInAppNotifications";
 import "@fontsource/outfit";
 import "@fontsource/jetbrains-mono";
 import "./index.css";
+import "./phone.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
