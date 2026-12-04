@@ -322,7 +322,6 @@
     overflow-wrap: anywhere;
   }
 
-  body:has(.phone-sheet[open]) { overflow: hidden; }
   .phone-sheet::backdrop { background: rgb(0 0 0 / 68%); }
   .phone-sheet-panel { padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
   .phone-sheet-content { padding-top: 12px; }

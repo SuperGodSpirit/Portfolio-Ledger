@@ -1,7 +1,8 @@
-import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings } from "lucide-react";
+import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings, Eye, EyeOff, Users } from "lucide-react";
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useStealth } from "../context/StealthContext";
 import Button from "../components/ui/Button";
 import AppVersion from "../components/ui/AppVersion";
 import RoleBadge from "../components/dashboard/RoleBadge";
@@ -32,6 +33,7 @@ const DashboardLayout = ({
   children,
 }: DashboardLayoutProps) => {
   const { ledgerUser, logout } = useAuth();
+  const { isStealthMode, toggleStealthMode } = useStealth();
   const { showWarning, resetTimer, forceLogout } = useSessionTimeout();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -67,6 +69,10 @@ const DashboardLayout = ({
     { name: "Settlements", to: `${basePath}/settlements`, icon: ArrowRightLeft },
     { name: "Settings", to: `${basePath}/settings`, icon: Settings },
   ];
+
+  if (ledgerUser && (ledgerUser.role !== "viewer" || ledgerUser.portfolios.length > 0)) {
+    navLinks.splice(1, 0, { name: "Group portfolios", to: `${basePath}/groups`, icon: Users });
+  }
 
   if (ledgerUser?.role === "owner" || ledgerUser?.role === "manager") {
     navLinks.push({ name: "Audit", to: `${basePath}/audit`, icon: Shield });
@@ -111,7 +117,7 @@ const DashboardLayout = ({
                 </Button>
                 
                 {isMenuOpen && (
-                  <div className="absolute right-4 top-full mt-3 w-56 max-sm:z-50 max-sm:max-w-[calc(100%-2rem)] max-xl:max-h-[calc(100dvh-6rem)] max-xl:overflow-y-auto rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50 sm:right-0">
+                  <div className="absolute right-4 top-full mt-3 max-h-[calc(100dvh-6rem)] w-56 overflow-y-auto max-sm:z-50 max-sm:max-w-[calc(100%-2rem)] rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50 sm:right-0">
                     <nav className="space-y-1">
                       {navLinks.map((link) => (
                         <NavLink
@@ -131,6 +137,11 @@ const DashboardLayout = ({
                         </NavLink>
                       ))}
                     </nav>
+                    <button type="button" aria-pressed={isStealthMode} onClick={toggleStealthMode}
+                      className="flex w-full items-center gap-3 rounded px-4 py-2.5 text-sm font-medium text-[#8793a3] hover:bg-[#151a20] hover:text-white">
+                      {isStealthMode ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                      Privacy mode
+                    </button>
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-ledger-line px-3 pb-1 pt-3">
                       <span className="text-xs text-ledger-gray">Portfolio Ledger</span>
                       <AppVersion />
@@ -188,7 +199,6 @@ const DashboardLayout = ({
       {isPhone && ledgerUser && (
         <PhoneNavigation
           basePath={basePath}
-          hasGroupAccess={ledgerUser.role !== "viewer" || ledgerUser.portfolios.length > 0}
           links={navLinks}
           onLogout={logout}
         />

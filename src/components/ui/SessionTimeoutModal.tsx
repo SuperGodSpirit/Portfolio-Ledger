@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import Button from "./Button";
 import { usePhoneLayout } from "../../hooks/usePhoneLayout";
 import PhoneSheet from "../phone/PhoneSheet";
@@ -12,6 +12,15 @@ type SessionTimeoutModalProps = {
 const SessionTimeoutModal = ({ isOpen, onStayLoggedIn, onLogoutNow }: SessionTimeoutModalProps) => {
   const [countdown, setCountdown] = useState(60);
   const isPhone = usePhoneLayout();
+  const titleId = useId();
+  const ref = useRef<HTMLDialogElement>(null);
+
+  useLayoutEffect(() => {
+    const dialog = ref.current;
+    if (isPhone || !isOpen || !dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [isOpen, isPhone]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -50,12 +59,17 @@ const SessionTimeoutModal = ({ isOpen, onStayLoggedIn, onLogoutNow }: SessionTim
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm max-xl:p-4">
+    <dialog ref={ref} aria-labelledby={titleId}
+      className="fixed inset-0 m-0 flex h-full max-h-none w-full max-w-none items-center justify-center bg-black/60 text-inherit backdrop-blur-sm backdrop:bg-transparent max-xl:p-4"
+      onCancel={(event) => {
+        event.preventDefault();
+        onStayLoggedIn();
+      }}>
       <div className="w-full max-w-sm max-xl:max-h-full max-xl:overflow-y-auto rounded border border-ledger-line bg-ledger-panel p-6 shadow-2xl">
-        <h2 className="text-xl font-semibold text-white mb-2">Session Expiring</h2>
+        <h2 id={titleId} className="text-xl font-semibold text-white mb-2">Session Expiring</h2>
         {notice}
       </div>
-    </div>
+    </dialog>
   );
 };
 

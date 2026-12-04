@@ -177,6 +177,13 @@ const IpoForm = ({
   const tableFields = isLegacy
     ? (["appliedAmount", "allottedAmount", "finalBankCredit"] as const)
     : (["appliedLots", "allottedLots", "finalBankCredit"] as const);
+  const memberFieldLabels = {
+    appliedAmount: "Applied Amount",
+    allottedAmount: "Allotted Amount",
+    appliedLots: "Applied Lots",
+    allottedLots: "Allotted Lots",
+    finalBankCredit: "Bank Credit",
+  };
 
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
@@ -280,6 +287,7 @@ const IpoForm = ({
                     {tableFields.map((field) => (
                       <td key={field} className="px-4 py-4">
                         <input
+                          aria-label={`${memberFieldLabels[field]} for ${entry.memberName}`}
                           className={`h-10 w-full rounded border px-3 outline-none transition ${field === "finalBankCredit" ? "hide-spin-button" : ""} ${
                             (isLegacy && field !== "finalBankCredit") || (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                               ? "border-ledger-line bg-[#151a20] text-[#8793a3]" 
@@ -329,14 +337,12 @@ const IpoForm = ({
                 <div className="space-y-4">
                   {tableFields.map((field) => (
                     <div key={field}>
-                      <label className="block text-xs text-[#8793a3] uppercase tracking-wider mb-2">
-                        {field === "finalBankCredit" 
-                          ? "Bank Credit" 
-                          : isLegacy 
-                            ? (field === "appliedAmount" ? "Applied Amount" : "Allotted Amount")
-                            : (field === "appliedLots" ? "Applied Lots" : "Allotted Lots")}
+                      <label htmlFor={`mobile-${entry.memberCode}-${field}`} className="block text-xs text-[#8793a3] uppercase tracking-wider mb-2">
+                        {memberFieldLabels[field]}
                       </label>
                       <input
+                        id={`mobile-${entry.memberCode}-${field}`}
+                        aria-label={`${memberFieldLabels[field]} for ${entry.memberName}`}
                         className={`h-11 w-full rounded border px-3 outline-none transition ${field === "finalBankCredit" ? "hide-spin-button" : ""} ${
                           (isLegacy && field !== "finalBankCredit") || (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                             ? "border-ledger-line bg-[#151a20] text-[#8793a3]" 

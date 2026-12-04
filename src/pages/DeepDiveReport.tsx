@@ -69,7 +69,7 @@ export default function DeepDiveReport() {
       <div className="min-h-screen bg-ledger-bg flex items-center justify-center flex-col gap-4 max-sm:px-4 max-sm:text-center">
         <ShieldAlert className="h-12 w-12 text-red-500" />
         <p className="text-white text-lg">{error || "Report is generating or failed."}</p>
-        <Link to={marketPath} className="hidden min-h-11 items-center gap-2 text-ledger-green max-sm:inline-flex">
+        <Link to={marketPath} className="inline-flex min-h-11 items-center gap-2 text-ledger-green">
           <ArrowLeft size={17} aria-hidden="true" /> Market IPOs
         </Link>
       </div>
@@ -107,14 +107,20 @@ export default function DeepDiveReport() {
               <span>Latest Market Snapshot</span>
             </div>
           </div>
-          <button 
-            onClick={() => window.print()} 
-            aria-label="Download PDF"
-            className="flex items-center gap-2 max-xl:shrink-0 rounded bg-ledger-primary px-4 py-2 font-semibold text-ledger-bg transition-colors hover:bg-ledger-primary/90 print:hidden"
-          >
-            <Download className="h-4 w-4" />
-            <span className="hidden sm:inline">Download PDF</span>
-          </button>
+          <div className="flex shrink-0 items-center gap-3 max-sm:contents print:hidden">
+            <Link to={marketPath} className="hidden items-center gap-2 text-sm text-ledger-green sm:inline-flex">
+              <ArrowLeft size={17} aria-hidden="true" /> Market IPOs
+            </Link>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              aria-label="Download PDF"
+              className="flex items-center gap-2 max-xl:shrink-0 rounded bg-ledger-primary px-4 py-2 font-semibold text-ledger-bg transition-colors hover:bg-ledger-primary/90 print:hidden"
+            >
+              <Download className="h-4 w-4" />
+              <span className="hidden sm:inline">Download PDF</span>
+            </button>
+          </div>
         </div>
       </header>
 

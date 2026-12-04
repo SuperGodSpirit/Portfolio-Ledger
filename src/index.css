@@ -21,6 +21,10 @@ body {
   font-family: Outfit, ui-sans-serif, system-ui, sans-serif;
 }
 
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 button,
 input {
   font: inherit;

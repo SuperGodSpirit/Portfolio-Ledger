@@ -1,13 +1,13 @@
-import { Bell, ChevronRight, Ellipsis, Eye, EyeOff, House, LogOut, TrendingUp, Users, WalletCards, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, Ellipsis, Eye, EyeOff, House, LogOut, TrendingUp, WalletCards, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useInAppNotifications } from "../../hooks/useInAppNotifications";
 import { useStealth } from "../../context/StealthContext";
 import PhoneSheet from "./PhoneSheet";
+import NotificationBell from "../dashboard/NotificationBell";
 
 type PhoneNavigationProps = {
   basePath: string;
-  hasGroupAccess: boolean;
   links: { name: string; to: string; icon: LucideIcon }[];
   onLogout: () => void;
 };
@@ -21,7 +21,7 @@ export const PhoneHeader = ({ basePath }: { basePath: string }) => (
   </header>
 );
 
-const PhoneNavigation = ({ basePath, hasGroupAccess, links, onLogout }: PhoneNavigationProps) => {
+const PhoneNavigation = ({ basePath, links, onLogout }: PhoneNavigationProps) => {
   const { pathname } = useLocation();
   const [menuPath, setMenuPath] = useState<string | null>(null);
   const { unreadCount } = useInAppNotifications();
@@ -34,9 +34,6 @@ const PhoneNavigation = ({ basePath, hasGroupAccess, links, onLogout }: PhoneNav
     { name: "Inbox", to: `${basePath}/notifications`, icon: Bell, unread: unreadCount },
   ];
   const moreLinks = links.filter((link) => !tabs.some((tab) => tab.to === link.to));
-  if (hasGroupAccess) {
-    moreLinks.unshift({ name: "Group portfolios", to: `${basePath}/groups`, icon: Users });
-  }
   const closeMenu = () => setMenuPath(null);
 
   return (
@@ -70,6 +67,7 @@ const PhoneNavigation = ({ basePath, hasGroupAccess, links, onLogout }: PhoneNav
           ))}
         </nav>
         <div className="phone-menu-actions">
+          {isOpen && <NotificationBell basePath={basePath} insideMenu onNavigate={closeMenu} />}
           <button type="button" className="phone-menu-link" aria-pressed={isStealthMode} onClick={toggleStealthMode}>
             {isStealthMode ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
             <span>Privacy mode</span>
