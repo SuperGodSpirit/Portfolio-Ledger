@@ -7,11 +7,12 @@ type ModalProps = {
   title: string;
   isOpen: boolean;
   onClose: () => void;
+  closeDisabled?: boolean;
   children: ReactNode;
   maxWidth?: string;
 };
 
-const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: ModalProps) => {
+const Modal = ({ title, isOpen, onClose, closeDisabled = false, children, maxWidth = "max-w-md" }: ModalProps) => {
   const isPhone = usePhoneLayout();
   useEffect(() => {
     if (isPhone) return;
@@ -31,7 +32,11 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
   }
 
   if (isPhone) {
-    return <PhoneSheet title={title} isOpen={isOpen} onClose={onClose}>{children}</PhoneSheet>;
+    return (
+      <PhoneSheet title={title} isOpen={isOpen} onClose={onClose} closeDisabled={closeDisabled}>
+        {children}
+      </PhoneSheet>
+    );
   }
 
   return (
@@ -40,7 +45,7 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      onClick={onClose}
+      onClick={closeDisabled ? undefined : onClose}
     >
       <div 
         className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded border border-ledger-line bg-ledger-panel p-6 shadow-ledger max-sm:p-4 max-xl:min-w-0 max-xl:max-h-[90dvh] max-xl:overscroll-contain max-xl:[overflow-wrap:anywhere]`}
@@ -52,8 +57,9 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
           </h2>
           <button
             type="button"
-            className="max-xl:shrink-0 text-ledger-muted hover:text-red-400 transition-colors"
+            className="max-xl:shrink-0 text-ledger-muted hover:text-red-400 transition-colors disabled:opacity-60"
             onClick={onClose}
+            disabled={closeDisabled}
             aria-label="Close modal"
           >
             <X size={28} aria-hidden="true" />

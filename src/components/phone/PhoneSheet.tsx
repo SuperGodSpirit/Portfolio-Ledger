@@ -5,10 +5,11 @@ type PhoneSheetProps = {
   title: string;
   isOpen: boolean;
   onClose: () => void;
+  closeDisabled?: boolean;
   children: ReactNode;
 };
 
-const PhoneSheet = ({ title, isOpen, onClose, children }: PhoneSheetProps) => {
+const PhoneSheet = ({ title, isOpen, onClose, closeDisabled = false, children }: PhoneSheetProps) => {
   const titleId = useId();
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -26,13 +27,14 @@ const PhoneSheet = ({ title, isOpen, onClose, children }: PhoneSheetProps) => {
       onCancel={(event) => {
         event.stopPropagation();
         event.preventDefault();
-        onClose();
+        if (!closeDisabled) onClose();
       }}
-      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      onClick={(event) => { if (!closeDisabled && event.target === event.currentTarget) onClose(); }}>
       <section className="phone-sheet-panel">
         <header className="phone-sheet-heading">
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className="phone-icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="phone-icon-button disabled:opacity-60" aria-label="Close"
+            disabled={closeDisabled} onClick={onClose}>
             <X size={22} aria-hidden="true" />
           </button>
         </header>

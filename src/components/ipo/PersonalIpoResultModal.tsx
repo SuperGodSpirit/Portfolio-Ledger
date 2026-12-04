@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { updatePersonalIpo } from "../../services/personalIpoService";
@@ -16,9 +16,14 @@ type Props = {
 
 const inputClass = "w-full min-w-0 rounded border border-ledger-line bg-[#151a20] px-2.5 py-2 text-white focus:border-ledger-primary focus:outline-none";
 const currency = (value: number) => value.toLocaleString("en-IN", { style: "currency", currency: "INR" });
+const isPaiseAmount = (amount: number) => {
+  const paise = Math.round(amount * 100);
+  return Number.isSafeInteger(paise) && paise / 100 === amount;
+};
 const hasValidSaleNumbers = ({ shares, pricePerShare, charges }: PersonalIpoSale) =>
-  Number.isInteger(shares) && shares > 0 && Number.isFinite(pricePerShare) && pricePerShare > 0 &&
-  Number.isFinite(charges) && charges >= 0;
+  Number.isSafeInteger(shares) && shares > 0 && pricePerShare > 0 && isPaiseAmount(pricePerShare) &&
+  charges >= 0 && isPaiseAmount(charges) && Number.isSafeInteger(Math.round(shares * pricePerShare * 100));
+const requiresSaleDate = (sale: PersonalIpoSale) => !sale.id.startsWith("legacy-");
 
 const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const { ledgerUser } = useAuth();
@@ -27,6 +32,7 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
   const [sales, setSales] = useState<PersonalIpoSale[]>([]);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const saving = useRef(false);
 
   useEffect(() => {
     if (!isOpen || !ipo) return;
@@ -39,21 +45,27 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
 
   const allottedAccounts = applications.filter((application) => application.isAllotted);
   const allottedShares = allottedAccounts.reduce((total, account) => total + getDematAllottedShares(account, ipo.lotSize), 0);
-  const summary = summarizePersonalIpoSales(sales, ipo.pricePerShare);
-  const sharesHeld = Math.max(0, allottedShares - summary.sharesSold);
   const remainingShares = (accountId: string, entries: PersonalIpoSale[], exceptSaleId?: string) => {
     const account = allottedAccounts.find((entry) => entry.id === accountId);
     if (!account) return 0;
     const otherShares = entries.reduce((total, entry) =>
       entry.dematId === accountId && entry.id !== exceptSaleId ? total + Math.max(0, entry.shares) : total, 0);
-    return Math.max(0, getDematAllottedShares(account, ipo.lotSize) - otherShares);
+    const allotted = getDematAllottedShares(account, ipo.lotSize);
+    return Number.isSafeInteger(allotted) ? Math.max(0, allotted - otherShares) : 0;
   };
-  const hasUnfinishedSale = (entries: PersonalIpoSale[]) => entries.some((entry) =>
-    !hasValidSaleNumbers(entry) || (!entry.date && !entry.id.startsWith("legacy-")) ||
-    entry.shares > remainingShares(entry.dematId, entries, entry.id));
+  const hasSaleCapacity = (sale: PersonalIpoSale, entries: PersonalIpoSale[]) =>
+    sale.shares <= remainingShares(sale.dematId, entries, sale.id);
+  const hasUnfinishedSale = (entries: PersonalIpoSale[]) => entries.some((sale) =>
+    !hasValidSaleNumbers(sale) || (requiresSaleDate(sale) && !sale.date) || !hasSaleCapacity(sale, entries));
   const nextAvailableAccount = (entries: PersonalIpoSale[]) =>
     allottedAccounts.find((account) => remainingShares(account.id, entries) > 0);
   const unfinished = hasUnfinishedSale(sales);
+  const summary = summarizePersonalIpoSales(
+    sales.filter((sale) => hasValidSaleNumbers(sale) && hasSaleCapacity(sale, sales)), ipo.pricePerShare,
+  );
+  const sharesHeld = Math.max(0, allottedShares - summary.sharesSold);
+
+  const requestClose = () => { if (!saving.current) onClose(); };
 
   const updateAccount = (id: string, changes: Partial<DematApplicationDetail>) => {
     setApplications((current) => current.map((account) => account.id === id ? { ...account, ...changes } : account));
@@ -74,28 +86,34 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!ledgerUser || isSubmitting) return;
+    if (!ledgerUser || saving.current) return;
 
-    if (allottedAccounts.some((account) => !Number.isInteger(account.allottedLots) || (account.allottedLots ?? 0) < 1 || (account.allottedLots ?? 0) > (account.appliedLots ?? 1))) {
+    if (allottedAccounts.some((account) => !Number.isSafeInteger(account.allottedLots) || (account.allottedLots ?? 0) < 1 || (account.allottedLots ?? 0) > (account.appliedLots ?? 1))) {
       setError("Enter allotted lots between 1 and the lots applied for each allotted account.");
       return;
     }
 
-    const soldByAccount = new Map<string, number>();
     for (const sale of sales) {
       if (!hasValidSaleNumbers(sale)) {
-        setError("Enter a positive whole number of shares, a valid sale price, and fees of zero or more.");
+        setError("Enter whole shares and use up to two decimal places for prices and fees.");
         return;
       }
-      const account = allottedAccounts.find((entry) => entry.id === sale.dematId);
-      const sold = (soldByAccount.get(sale.dematId) ?? 0) + sale.shares;
-      if (!account || sold > getDematAllottedShares(account, ipo.lotSize)) {
+      if (requiresSaleDate(sale) && !sale.date) {
+        setError("Enter the date for each new sale.");
+        return;
+      }
+      if (!hasSaleCapacity(sale, sales)) {
         setError("Each sale must belong to an allotted account, and total shares sold cannot exceed that account’s allotment.");
         return;
       }
-      soldByAccount.set(sale.dematId, sold);
+    }
+    if (!Number.isSafeInteger(summary.sharesSold) ||
+      ![summary.grossProceeds, summary.charges, summary.netProceeds, summary.soldCost, summary.netProfit].every(isPaiseAmount)) {
+      setError("The totals are too large to record accurately. Check the quantities, prices and fees.");
+      return;
     }
 
+    saving.current = true;
     setIsSubmitting(true);
     setError("");
     try {
@@ -114,14 +132,17 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save IPO results.");
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Modal title={`Update Results: ${ipo.ipoName}`} isOpen={isOpen} onClose={onClose} maxWidth="max-w-2xl">
-      <form className="space-y-5" onSubmit={handleSubmit}>
-        <section aria-label="Allotment by demat account" className="space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
+    <Modal title={`Update Results: ${ipo.ipoName}`} isOpen={isOpen} onClose={requestClose}
+      closeDisabled={isSubmitting} maxWidth="max-w-2xl">
+      <form className="space-y-5" aria-busy={isSubmitting} onSubmit={handleSubmit}>
+        <fieldset disabled={isSubmitting} aria-label="Allotment by demat account"
+          className="min-w-0 space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
           <h3 className="text-sm font-semibold text-white">Allotment by demat account</h3>
           {applications.map((account) => (
             <div key={account.id} className="grid items-start gap-2 rounded border border-ledger-line p-3 sm:grid-cols-3">
@@ -146,10 +167,11 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
               )}
             </div>
           ))}
-        </section>
+        </fieldset>
 
         {(allottedAccounts.length > 0 || sales.length > 0) && (
-          <section className="space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
+          <fieldset disabled={isSubmitting} aria-label="Sales and charges"
+            className="min-w-0 space-y-3 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-white">Sales and charges</h3>
               <Button type="button" variant="secondary" onClick={addSale}
@@ -162,6 +184,9 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
             {sales.map((sale) => {
               const limit = remainingShares(sale.dematId, sales, sale.id);
               const inputId = `${sharesFieldId}-${sale.id}`;
+              const exceedsLimit = sale.shares > limit;
+              const limitHint = limit === 0 ? "No shares available in this Demat account." :
+                exceedsLimit ? `Only ${limit} shares available in this Demat account.` : "";
               return (
                 <div key={sale.id} className="grid gap-2 rounded border border-ledger-line p-3 min-[420px]:grid-cols-2 sm:grid-cols-3">
                   <label className="text-xs text-ledger-gray">
@@ -172,16 +197,18 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
                     </select>
                   </label>
                   <label className="text-xs text-ledger-gray">Sale date
-                    <input className={inputClass} type="date" required={!sale.id.startsWith("legacy-")} value={sale.date} onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
+                    <input className={inputClass} type="date" required={requiresSaleDate(sale)} value={sale.date} onChange={(event) => updateSale(sale.id, { date: event.target.value })} />
                   </label>
                   <div className="min-w-0 text-xs text-ledger-gray">
                     <label htmlFor={inputId}>Shares sold</label>
                     <div className="flex items-stretch gap-2">
                       <input id={inputId} className={inputClass} type="number" inputMode="numeric" min="1" max={limit} step="1" required
+                        aria-invalid={exceedsLimit || undefined} aria-describedby={limitHint ? `${inputId}-hint` : undefined}
                         value={sale.shares || ""} onChange={(event) => updateSale(sale.id, { shares: Number(event.target.value) })} />
                       <Button type="button" variant="secondary" className="shrink-0 px-2.5"
                         disabled={limit === 0 || isSubmitting} onClick={() => updateSale(sale.id, { shares: limit })}>Max</Button>
                     </div>
+                    {limitHint && <p id={`${inputId}-hint`} className="mt-1 text-ledger-amber">{limitHint}</p>}
                   </div>
                   <label className="text-xs text-ledger-gray">Sale price per share (₹)
                     <input className={inputClass} type="number" inputMode="decimal" min="0.01" step="0.01" required value={sale.pricePerShare || ""} onChange={(event) => updateSale(sale.id, { pricePerShare: Number(event.target.value) })} />
@@ -203,12 +230,12 @@ const PersonalIpoResultModal = ({ isOpen, onClose, onSuccess, ipo }: Props) => {
               <dt className="font-semibold text-white">Realized profit / loss</dt>
               <dd className={`font-mono ${summary.netProfit < 0 ? "text-ledger-red" : "text-ledger-green"}`}>{currency(summary.netProfit)}</dd>
             </dl>
-          </section>
+          </fieldset>
         )}
 
         {error && <p role="alert" className="rounded border border-ledger-error-border bg-ledger-error-bg p-3 text-sm text-ledger-error-text">{error}</p>}
         <div className="phone-form-actions flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>Cancel</Button>
+          <Button type="button" variant="secondary" onClick={requestClose} disabled={isSubmitting}>Cancel</Button>
           <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving…" : "Save Results"}</Button>
         </div>
       </form>
