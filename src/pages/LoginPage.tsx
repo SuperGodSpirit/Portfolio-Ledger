@@ -6,11 +6,13 @@ import Button from "../components/ui/Button";
 import AppVersion from "../components/ui/AppVersion";
 import { useAuth } from "../context/AuthContext";
 import { useLoading } from "../context/LoadingContext";
+import { usePhoneLayout } from "../hooks/usePhoneLayout";
 import AuthLayout from "../layouts/AuthLayout";
 
 const LoginPage = () => {
   const { firebaseUser, ledgerUser, isLoading, error, login, resetPassword } = useAuth();
   const { withLoader } = useLoading();
+  const isPhone = usePhoneLayout();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
@@ -63,13 +65,22 @@ const LoginPage = () => {
 
   return (
     <AuthLayout>
-      <div className="mb-9">
-        <div className="mb-5 flex h-12 w-12 items-center justify-center rounded border border-ledger-line bg-ledger-panel">
-          <KeyRound className="h-5 w-5 text-ledger-green" aria-hidden="true" />
-        </div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-ledger-green">
-          Authorized access
-        </p>
+      <div className="mb-9 max-sm:mb-6">
+        {isPhone ? (
+          <div className="phone-login-brand flex items-center gap-3">
+            <span className="phone-brand-icon"><KeyRound size={19} aria-hidden="true" /></span>
+            <p className="text-lg font-semibold text-white">Portfolio Ledger</p>
+          </div>
+        ) : (
+          <>
+            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded border border-ledger-line bg-ledger-panel">
+              <KeyRound className="h-5 w-5 text-ledger-green" aria-hidden="true" />
+            </div>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.24em] text-ledger-green">
+              Authorized access
+            </p>
+          </>
+        )}
         <h1 className="text-3xl font-semibold text-white">Sign in</h1>
       </div>
 
@@ -130,7 +141,7 @@ const LoginPage = () => {
         </div>
       </form>
 
-      <div className="mt-12 pt-6 border-t border-ledger-line text-center space-y-4">
+      <div className="mt-12 pt-6 border-t border-ledger-line text-center space-y-4 max-sm:mt-8">
         <p className="text-[11px] leading-relaxed text-ledger-gray">
           By using Portfolio Ledger, you agree to the <Link to="/terms" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Terms & Conditions</Link> and <Link to="/privacy" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Privacy Policy</Link>.
         </p>

@@ -1,0 +1,142 @@
+import { ArrowRight, Bell, CalendarDays, Plus, TrendingUp } from "lucide-react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../context/AuthContext";
+import { useStealth } from "../context/StealthContext";
+import { useInAppNotifications } from "../hooks/useInAppNotifications";
+import DashboardLayout from "../layouts/DashboardLayout";
+import { getPersonalIposForUser } from "../services/personalIpoService";
+import type { PersonalIpoRecord } from "../types/personal-ipo";
+import { getPersonalIpoPendingAmount } from "../utils/personalIpoCalculations";
+
+const ApplicationSheet = lazy(() => import("../components/ipo/ApplyPersonalIpoModal"));
+const ResultsSheet = lazy(() => import("../components/ipo/PersonalIpoResultModal"));
+const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 });
+const allotmentDate = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+
+const formatDate = (value?: string) => {
+  const date = value ? new Date(value) : null;
+  return date && Number.isFinite(date.getTime()) ? allotmentDate.format(date) : "Date pending";
+};
+
+const PhoneHome = () => {
+  const { ledgerUser } = useAuth();
+  const { formatStealthMoney, isStealthMode } = useStealth();
+  const { notifications, unreadCount, isLoading: isInboxLoading, loadError: inboxError } = useInAppNotifications();
+  const [records, setRecords] = useState<PersonalIpoRecord[] | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const [showApplication, setShowApplication] = useState(false);
+  const [selectedIpo, setSelectedIpo] = useState<PersonalIpoRecord | null>(null);
+  const uid = ledgerUser?.uid;
+  const basePath = ledgerUser ? `/${ledgerUser.role}` : "";
+  const refreshApplications = () => setRefresh((value) => value + 1);
+
+  useEffect(() => {
+    if (!uid) return;
+    let isCurrent = true;
+    setLoadFailed(false);
+    void getPersonalIposForUser(uid).then(
+      (data) => { if (isCurrent) setRecords(data); },
+      () => { if (isCurrent) setLoadFailed(true); },
+    );
+    return () => { isCurrent = false; };
+  }, [uid, refresh]);
+
+  const applied = records?.filter((ipo) => ipo.status === "applied") ?? [];
+  const upcoming = applied
+    .sort((a, b) => (a.allotmentDate || "9999").localeCompare(b.allotmentDate || "9999"))
+    .slice(0, 3);
+  const blocked = records?.reduce((total, ipo) => total + getPersonalIpoPendingAmount(ipo), 0) ?? 0;
+  const profit = records?.reduce((total, ipo) => total + ipo.netProfit, 0) ?? 0;
+  const firstName = ledgerUser?.name.trim().split(/\s+/)[0];
+  const greeting = firstName && !isStealthMode ? `Hi, ${firstName}` : "Your ledger";
+  const latest = notifications[0];
+
+  return (
+    <DashboardLayout title="Portfolio Ledger" subtitle="Home" phoneHome>
+      <div className="phone-home">
+        <h1>{greeting}</h1>
+
+        <section className="phone-balance" aria-label="Personal IPO balances" aria-busy={!records && !loadFailed}>
+          <p>Personal realized profit</p>
+          <strong data-negative={!isStealthMode && profit < 0}>
+            {records ? formatStealthMoney(money.format(profit)) : "—"}
+          </strong>
+          <div className="phone-balance-meta">
+            <span>Capital blocked</span>
+            <span>{records ? formatStealthMoney(money.format(blocked)) : "—"}</span>
+          </div>
+          <Link className="phone-balance-link" to={`${basePath}/personal`}>
+            Personal ledger <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        </section>
+
+        <div className="phone-quick-actions">
+          <button type="button" className="phone-action phone-action-primary" onClick={() => setShowApplication(true)}>
+            <Plus size={20} aria-hidden="true" /> Record IPO
+          </button>
+          <Link className="phone-action" to={`${basePath}/market`}>
+            <TrendingUp size={19} aria-hidden="true" /> Browse IPOs
+          </Link>
+        </div>
+
+        <section aria-labelledby="allotments-heading">
+          <div className="phone-section-heading">
+            <h2 id="allotments-heading">Allotments</h2>
+            <Link to={`${basePath}/personal`}>View ledger <ArrowRight size={14} aria-hidden="true" /></Link>
+          </div>
+          <div className="phone-list">
+            {loadFailed && (
+              <div className="phone-list-empty" role="status">
+                Couldn’t load your IPOs. <button type="button" onClick={refreshApplications}>Retry</button>
+              </div>
+            )}
+            {!records && !loadFailed && <p className="phone-list-empty" role="status">Loading your IPOs…</p>}
+            {records && !loadFailed && upcoming.length === 0 && (
+              <p className="phone-list-empty"><CalendarDays size={19} aria-hidden="true" /> No pending allotments</p>
+            )}
+            {!loadFailed && upcoming.map((ipo) => (
+              <button className="phone-list-row" key={ipo.id} type="button" onClick={() => setSelectedIpo(ipo)}>
+                <span className="phone-row-icon"><CalendarDays size={19} aria-hidden="true" /></span>
+                <span className="phone-row-copy">
+                  <strong>{ipo.ipoName}</strong>
+                  <span>{ipo.applicationsCount} {ipo.applicationsCount === 1 ? "Demat" : "Demats"}</span>
+                </span>
+                <span className="phone-row-meta">{formatDate(ipo.allotmentDate)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section aria-labelledby="activity-heading">
+          <div className="phone-section-heading">
+            <h2 id="activity-heading">Activity</h2>
+            <Link to={`${basePath}/notifications`}>Open inbox <ArrowRight size={14} aria-hidden="true" /></Link>
+          </div>
+          <Link className="phone-list phone-list-row" to={`${basePath}/notifications`}>
+            <span className="phone-row-icon"><Bell size={19} aria-hidden="true" /></span>
+            <span className="phone-row-copy">
+              <strong>{inboxError ? "Inbox unavailable" : latest && !isStealthMode ? latest.title : "Notifications"}</strong>
+              <span>{unreadCount ? `${unreadCount} unread` : isInboxLoading ? "Loading…" : inboxError ? "Open inbox for details" : "You’re caught up"}</span>
+            </span>
+            <ArrowRight size={17} aria-hidden="true" />
+          </Link>
+        </section>
+      </div>
+
+      {(showApplication || selectedIpo) && (
+        <Suspense fallback={<p className="phone-list-empty" role="status">Opening…</p>}>
+          {showApplication && (
+            <ApplicationSheet isOpen onClose={() => setShowApplication(false)} onSuccess={refreshApplications} />
+          )}
+          {selectedIpo && (
+            <ResultsSheet isOpen ipo={selectedIpo} onClose={() => setSelectedIpo(null)} onSuccess={refreshApplications} />
+          )}
+        </Suspense>
+      )}
+    </DashboardLayout>
+  );
+};
+
+export default PhoneHome;

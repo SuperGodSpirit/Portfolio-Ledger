@@ -42,6 +42,8 @@ export type PersonalIpoRecord = {
   allottedCount: number; // e.g. 1 out of 3
   sellingPricePerShare?: number | null;
   totalProceeds?: number | null;
+  totalSaleCharges?: number;
+  netSaleProceeds?: number | null;
   sales?: PersonalIpoSale[];
   netProfit: number;
   notes?: string;
@@ -49,4 +51,20 @@ export type PersonalIpoRecord = {
   updatedAt: Timestamp | null;
 };
 
-export type PersonalIpoFormValues = Omit<PersonalIpoRecord, "id" | "createdAt" | "updatedAt">;
+export type PersonalIpoApplicationInput = Pick<
+  PersonalIpoRecord, "ipoName" | "category" | "lotSize" | "pricePerShare" | "allotmentDate" | "listingDate" | "marketIpoId"
+> & {
+  applications: { id: string; label: string; appliedLots: number }[];
+};
+
+export type PersonalIpoResultInput = {
+  allotments: { id: string; result: DematAllotmentStatus; allottedLots: number }[];
+  sales: PersonalIpoSale[];
+};
+
+export type PersonalIpoVersion = Pick<Timestamp, "seconds" | "nanoseconds"> | null;
+
+export type PersonalIpoSaveRequest =
+  | { operation: "create"; id: string; application: PersonalIpoApplicationInput }
+  | { operation: "application"; id: string; version: PersonalIpoVersion; application: PersonalIpoApplicationInput }
+  | { operation: "results"; id: string; version: PersonalIpoVersion; results: PersonalIpoResultInput };

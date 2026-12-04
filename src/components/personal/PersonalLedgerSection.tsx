@@ -148,7 +148,7 @@ const PersonalLedgerSection = ({
   return (
     <div className="space-y-6">
       {/* Metric Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="phone-personal-metrics grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Total Personal Profit */}
         <div className="rounded-2xl border border-ledger-line bg-[#0a0d11] p-6 relative overflow-hidden flex flex-col justify-between">
           <div>
@@ -216,7 +216,7 @@ const PersonalLedgerSection = ({
       </div>
 
       {/* Action Bar & Filters */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
+      <div className="phone-personal-filters flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
         {/* Status Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 bg-[#0e1318] p-1 rounded-lg border border-ledger-line">
           {[
@@ -228,6 +228,8 @@ const PersonalLedgerSection = ({
           ].map((tab) => (
             <button
               key={tab.id}
+              type="button"
+              aria-pressed={filterStatus === tab.id}
               onClick={() => setFilterStatus(tab.id)}
               className={`px-3 py-1.5 rounded text-xs font-medium transition ${
                 filterStatus === tab.id
@@ -314,7 +316,7 @@ const PersonalLedgerSection = ({
                 const sharesHeld = Math.max(0, allottedShares - sales.sharesSold);
                 const nextAction = ipo.status === "applied" ? "Check allotment" : ipo.status === "allotted" ? "Record sale" : "View or update results";
                 return (
-                  <tr key={ipo.id} role="row" className="transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
+                  <tr key={ipo.id} role="row" className="phone-personal-row transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
                     <td role="cell" className="col-span-2 px-4 py-3.5 max-xl:p-0">
                       <span className="font-semibold text-white block">{ipo.ipoName}</span>
                       {(ipo.status === "applied" ? ipo.allotmentDate : ipo.listingDate) && (
@@ -333,11 +335,11 @@ const PersonalLedgerSection = ({
                         {ipo.applicationsCount} {ipo.applicationsCount === 1 ? "Demat" : "Demats"}
                       </span>
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Blocked (₹)</span>
                       {formatStealthMoney(`₹${getPersonalIpoPendingAmount(ipo).toLocaleString("en-IN")}`)}
                     </td>
-                    <td role="cell" className="px-4 py-3.5 max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 max-xl:p-0 max-xl:[&>span.inline-flex]:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block text-ledger-gray xl:hidden">Status</span>
                       {ipo.status === "applied" && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium">
@@ -365,13 +367,13 @@ const PersonalLedgerSection = ({
                       )}
                       {sharesHeld > 0 && <span className="mt-1 block text-xs text-ledger-gray">{sharesHeld} shares held</span>}
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Allotted Cost</span>
                       {ipo.allottedCount > 0
                         ? formatStealthMoney(`₹${allottedCost.toLocaleString("en-IN")}`)
                         : "—"}
                     </td>
-                    <td role="cell" className="px-4 py-3.5 font-mono font-semibold max-xl:p-0">
+                    <td role="cell" className="px-4 py-3.5 font-mono font-semibold max-xl:p-0 max-xl:whitespace-nowrap">
                       <span aria-hidden="true" className="mb-1 block font-sans font-normal text-ledger-gray xl:hidden">Personal Profit</span>
                       {ipo.status === "not_allotted" ? (
                         <span className="text-ledger-gray">₹0</span>
@@ -387,7 +389,7 @@ const PersonalLedgerSection = ({
                           <button
                             type="button"
                             onClick={() => setSelectedIpoForResult(ipo)}
-                            className="rounded px-2 py-1.5 text-xs text-ledger-blue transition hover:bg-white/5"
+                            className="rounded px-2 py-1.5 text-xs text-ledger-blue transition hover:bg-white/5 max-xl:min-h-11"
                             aria-label={`${nextAction} for ${ipo.ipoName}`}
                           >
                             {nextAction}
@@ -395,7 +397,7 @@ const PersonalLedgerSection = ({
                           <button
                             type="button"
                             onClick={() => setSelectedIpoForEdit(ipo)}
-                            className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-white"
+                            className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-white max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
                             title="Edit Application"
                             aria-label={`Edit application for ${ipo.ipoName}`}
                           >

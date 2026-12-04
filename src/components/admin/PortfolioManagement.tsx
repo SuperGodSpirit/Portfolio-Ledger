@@ -242,7 +242,6 @@ const PortfolioManagement = () => {
                                                         type="number" 
                                                         step="0.01"
                                                         value={member.ratio} 
-                                                        onWheel={e => e.currentTarget.blur()}
                                                         onChange={e => updateMemberRatio(member.code, e.target.value)}
                                                         className="w-24 bg-[#101418] border border-ledger-line rounded px-2 py-1.5 text-sm text-white focus:border-ledger-green outline-none" 
                                                     />

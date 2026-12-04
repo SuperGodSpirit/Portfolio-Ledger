@@ -29,9 +29,9 @@ const SettlementPreview = ({ snapshot, onToggleSettlement }: SettlementPreviewPr
         {/* P/L Summary */}
         <div className="rounded border border-ledger-line bg-[#101418] p-4">
           <div className="text-sm font-medium text-[#c1cad6]">Total Portfolio P/L</div>
-          <div className="mt-2 flex items-baseline gap-3">
+          <div className="mt-2 flex items-baseline gap-3 max-xl:flex-wrap">
             <div
-              className={`text-3xl font-semibold tracking-tight ${
+              className={`text-3xl font-semibold tracking-tight max-xl:whitespace-nowrap ${
                 isProfit ? "text-ledger-green" : isLoss ? "text-red-500" : "text-white"
               }`}
             >
@@ -43,7 +43,7 @@ const SettlementPreview = ({ snapshot, onToggleSettlement }: SettlementPreviewPr
             </div>
             {snapshot.totalInvestment ? (
               <div
-                className={`text-lg font-medium ${
+                className={`text-lg font-medium max-xl:whitespace-nowrap ${
                   isProfit ? "text-ledger-green/80" : isLoss ? "text-red-500/80" : "text-[#9aa6b5]"
                 }`}
               >
@@ -102,12 +102,12 @@ const SettlementPreview = ({ snapshot, onToggleSettlement }: SettlementPreviewPr
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <div className="text-xs text-[#8793a3] uppercase tracking-wider mb-1">Actual</div>
-                    <div className="text-sm text-[#9aa6b5]">{entitlement.actual.toLocaleString("en-IN")}</div>
+                    <div className="whitespace-nowrap text-sm text-[#9aa6b5]">{entitlement.actual.toLocaleString("en-IN")}</div>
                   </div>
                   <div>
                     <div className="text-xs text-[#8793a3] uppercase tracking-wider mb-1">Entitled</div>
                     <div
-                      className={`text-sm font-medium ${
+                      className={`whitespace-nowrap text-sm font-medium ${
                         entitlement.entitled > 0 ? "text-ledger-green" : entitlement.entitled < 0 ? "text-red-500" : "text-white"
                       }`}
                     >
@@ -144,19 +144,19 @@ const SettlementPreview = ({ snapshot, onToggleSettlement }: SettlementPreviewPr
           <ul className="space-y-3">
             {(snapshot.settlementInstructions || []).map((instruction, index) => (
               <li key={instruction.id || index} className="flex flex-col sm:flex-row sm:items-center gap-3 text-sm p-3 rounded bg-[#151a20] border border-ledger-line">
-                <div className="flex items-center gap-3 flex-1">
-                  <span className="font-medium text-white min-w-16">{instruction.from}</span>
+                <div className="flex items-center gap-3 flex-1 max-xl:min-w-0 max-xl:flex-wrap max-xl:gap-y-1">
+                  <span className="font-medium text-white min-w-16 max-xl:min-w-0">{instruction.from}</span>
                   <span className="text-[#8793a3]">pays</span>
-                  <span className="font-semibold text-ledger-green">
+                  <span className="font-semibold text-ledger-green max-xl:whitespace-nowrap">
                     {instruction.amount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}
                   </span>
                   <span className="text-[#8793a3]">to</span>
-                  <MoveRight className="h-4 w-4 text-[#8793a3]" />
+                  <MoveRight className="h-4 w-4 shrink-0 text-[#8793a3]" />
                   <span className="font-medium text-white">{instruction.to}</span>
                 </div>
                 
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-semibold uppercase tracking-wider px-2 py-1 rounded ${
+                <div className="flex items-center gap-3 max-xl:flex-wrap">
+                  <span className={`whitespace-nowrap text-xs font-semibold uppercase tracking-wider px-2 py-1 rounded ${
                     instruction.status === "settled" ? "bg-ledger-green/20 text-ledger-green" : "bg-orange-500/20 text-orange-400"
                   }`}>
                     {instruction.status || "pending"}

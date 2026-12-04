@@ -185,6 +185,13 @@ const IpoForm = ({
   const tableFields = isLegacy
     ? (["appliedAmount", "allottedAmount", "finalBankCredit"] as const)
     : (["appliedLots", "allottedLots", "finalBankCredit"] as const);
+  const memberFieldLabels = {
+    appliedAmount: "Applied Amount",
+    allottedAmount: "Allotted Amount",
+    appliedLots: "Applied Lots",
+    allottedLots: "Allotted Lots",
+    finalBankCredit: "Net Sale Proceeds (₹)",
+  };
 
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
@@ -242,7 +249,6 @@ const IpoForm = ({
               step="0.01"
               placeholder="e.g. 15000"
               value={lotValueStr}
-              onWheel={(e) => (e.target as HTMLInputElement).blur()}
               onChange={(event) => setLotValueStr(event.target.value)}
               required
             />
@@ -300,7 +306,6 @@ const IpoForm = ({
                           min="0"
                           step={field === "finalBankCredit" ? "0.01" : "1"}
                           placeholder={field === "finalBankCredit" ? "Awaiting sale" : "0"}
-                          onWheel={(e) => (e.target as HTMLInputElement).blur()}
                           value={
                             !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
                               ? "0"
@@ -313,7 +318,7 @@ const IpoForm = ({
                             (isLegacy && field !== "finalBankCredit") ||
                             (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                           }
-                          aria-label={`${entry.memberName} ${field === "finalBankCredit" ? "sale proceeds in rupees" : field}`}
+                          aria-label={`${memberFieldLabels[field]} for ${entry.memberName}`}
                         />
                       </td>
                     ))}
@@ -339,7 +344,7 @@ const IpoForm = ({
                 <div className="space-y-4">
                   {tableFields.map((field) => (
                     <div key={field}>
-                      <label className="block text-xs text-[#8793a3] uppercase tracking-wider mb-2">
+                      <label htmlFor={`mobile-${entry.memberCode}-${field}`} className="block text-xs text-[#8793a3] uppercase tracking-wider mb-2">
                         {field === "finalBankCredit" 
                           ? "Net Sale Proceeds (₹)"
                           : isLegacy 
@@ -347,6 +352,7 @@ const IpoForm = ({
                             : (field === "appliedLots" ? "Applied Lots" : "Allotted Lots")}
                       </label>
                       <input
+                        id={`mobile-${entry.memberCode}-${field}`}
                         className={`h-11 w-full rounded border px-3 outline-none transition ${field === "finalBankCredit" ? "hide-spin-button" : ""} ${
                           (isLegacy && field !== "finalBankCredit") || (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                             ? "border-ledger-line bg-[#151a20] text-[#8793a3]" 
@@ -358,7 +364,6 @@ const IpoForm = ({
                         min="0"
                         step={field === "finalBankCredit" ? "0.01" : "1"}
                         placeholder={field === "finalBankCredit" ? "Awaiting sale" : "0"}
-                        onWheel={(e) => (e.target as HTMLInputElement).blur()}
                         value={
                           !isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0
                             ? "0"
@@ -371,7 +376,7 @@ const IpoForm = ({
                           (isLegacy && field !== "finalBankCredit") ||
                           (!isLegacy && field === "finalBankCredit" && (entry.allottedLots ?? 0) <= 0)
                         }
-                        aria-label={`${entry.memberName} ${field === "finalBankCredit" ? "sale proceeds in rupees" : field}`}
+                        aria-label={`${memberFieldLabels[field]} for ${entry.memberName}`}
                       />
                     </div>
                   ))}

@@ -45,10 +45,9 @@ export const useSessionTimeout = () => {
     timerIntervalRef.current = setInterval(checkInactivity, 10000); // check every 10s
 
     const events = ["mousemove", "mousedown", "keydown", "touchstart", "scroll"];
-    const handleUserActivity = () => {
-      // Don't reset if they are already in warning mode, require them to click the button.
-      // Or should any activity reset it? Requirement: "Activity during countdown resets timer."
-      // So yes, any activity resets it even during warning.
+    const handleUserActivity = (event: Event) => {
+      // Let the warning dialog handle Escape before an underlying dialog can receive it.
+      if (showWarning && event instanceof KeyboardEvent && event.key === "Escape") return;
       resetActivity();
     };
 
@@ -62,7 +61,7 @@ export const useSessionTimeout = () => {
         window.removeEventListener(event, handleUserActivity);
       });
     };
-  }, [ledgerUser, forceLogout, resetActivity]);
+  }, [ledgerUser, forceLogout, resetActivity, showWarning]);
 
   return {
     showWarning,

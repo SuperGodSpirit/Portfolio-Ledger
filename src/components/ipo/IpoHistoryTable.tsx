@@ -156,15 +156,17 @@ const IpoHistoryTable = ({ ipos, basePath, canManage, onArchive, onRestore }: Ip
       <div className="md:hidden flex flex-col gap-3 p-4 bg-[#101418]">
         {ipos.map((ipo) => (
           <div key={ipo.id} className="rounded-xl border border-white/5 bg-ledger-panel p-5 transition-colors shadow-lg">
-            <div className="flex justify-between items-start mb-3">
-              <div>
+            <div className="mb-3 flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <Link to={`${basePath}/ipos/${ipo.id}`} className="block font-semibold text-white hover:text-ledger-green hover:underline text-lg mb-1">
                   {ipo.ipoName}
                 </Link>
-                <div className="text-sm font-mono text-ledger-steel">{ipo.portfolioName} &bull; {ipo.allotmentDate}</div>
+                <div className="text-sm font-mono text-ledger-steel">
+                  {ipo.portfolioName} &bull; <span className="whitespace-nowrap">{ipo.allotmentDate}</span>
+                </div>
               </div>
               <span
-                className={`rounded px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-widest ${
+                className={`shrink-0 whitespace-nowrap rounded px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-widest ${
                   ipo.status === "active"
                     ? "bg-ledger-blue/20 text-ledger-blue"
                     : "bg-ledger-gray/20 text-ledger-gray"
@@ -174,21 +176,21 @@ const IpoHistoryTable = ({ ipos, basePath, canManage, onArchive, onRestore }: Ip
               </span>
             </div>
             
-            <div className="flex justify-between items-end mb-4 mt-2">
+            <div className="mb-4 mt-2 flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
               <div className="text-sm">
                 <div className="text-ledger-gray font-mono text-[10px] uppercase tracking-widest mb-1">Profit/Loss</div>
                 {(() => {
                   const pl = ipo.calculationSnapshot?.totalProfitLoss ?? 0;
                   return (
-                    <span className={`font-mono text-lg font-semibold ${pl > 0 ? "text-ledger-green" : pl < 0 ? "text-ledger-red" : "text-white"}`}>
+                    <span className={`whitespace-nowrap font-mono text-lg font-semibold ${pl > 0 ? "text-ledger-green" : pl < 0 ? "text-ledger-red" : "text-white"}`}>
                       {formatPL(pl)}
                     </span>
                   );
                 })()}
               </div>
-              <div className="text-right text-xs text-ledger-steel font-mono">
+              <div className="ml-auto min-w-0 flex-[0_1_45%] text-right text-xs text-ledger-steel font-mono">
                 <div className="mb-1">By {ipo.createdByName}</div>
-                <div>{formatTimestamp(ipo)}</div>
+                <div className="whitespace-nowrap">{formatTimestamp(ipo)}</div>
               </div>
             </div>
 

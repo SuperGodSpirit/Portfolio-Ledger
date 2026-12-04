@@ -1,10 +1,10 @@
-import { useState, useEffect, FormEvent } from "react";
+import { useState, useEffect, useId, useRef, type FormEvent } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
 import { useAuth } from "../../context/AuthContext";
-import { createPersonalIpo, updatePersonalIpo } from "../../services/personalIpoService";
-import type { PersonalIpoFormValues, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
-import { getDematAllottedShares, getDematApplications, getPersonalIpoSales, getPersonalIpoStatus, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
+import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
+import type { PersonalIpoApplicationInput, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
+import { getDematAllottedShares, getDematApplications, getPersonalIpoSales } from "../../utils/personalIpoCalculations";
 import { Plus, Trash2, Wallet, Layers } from "lucide-react";
 
 type ApplyPersonalIpoModalProps = {
@@ -29,7 +29,10 @@ const ApplyPersonalIpoModal = ({
   existingIpo,
   prefill,
 }: ApplyPersonalIpoModalProps) => {
-  const { ledgerUser, firebaseUser } = useAuth();
+  const { ledgerUser } = useAuth();
+  const saving = useRef(false);
+  const createId = useRef<string | null>(null);
+  const fieldId = useId();
   const [ipoName, setIpoName] = useState("");
   const [category, setCategory] = useState<"retail" | "shni" | "bhni" | "other">("retail");
   const [lotSize, setLotSize] = useState("");
@@ -53,7 +56,8 @@ const ApplyPersonalIpoModal = ({
       ]);
       setCategory(existingIpo?.category ?? "retail");
       setError(null);
-      setIsSubmitting(false);
+    } else {
+      createId.current = null;
     }
   }, [isOpen, prefill, existingIpo]);
 
@@ -83,7 +87,7 @@ const ApplyPersonalIpoModal = ({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!ledgerUser || isSubmitting) return;
+    if (!ledgerUser || saving.current) return;
     if (!ipoName.trim()) {
       setError("Please enter the IPO name.");
       return;
@@ -106,62 +110,59 @@ const ApplyPersonalIpoModal = ({
       return;
     }
 
+    saving.current = true;
     setIsSubmitting(true);
     setError(null);
 
     try {
-      const userEmail = ledgerUser.email || firebaseUser?.email;
-      const summary = summarizePersonalIpoSales(recordedSales, pricePerShare);
-      const applicationValues = {
+      const application: PersonalIpoApplicationInput = {
         ipoName: ipoName.trim(),
         category,
-        applicationsCount: applications.length,
-        applications,
+        applications: applications.map(({ id, label, appliedLots }) => ({ id, label, appliedLots: appliedLots ?? 1 })),
         lotSize: sharesPerLot,
         pricePerShare,
-        amountPerApplication,
-        totalBlockedAmount,
         allotmentDate,
-        status: getPersonalIpoStatus(applications, sharesPerLot, summary.sharesSold),
-        allottedCount: applications.filter((app) => app.isAllotted).length,
-        netProfit: summary.netProfit,
       };
 
       if (existingIpo) {
-        await updatePersonalIpo(existingIpo.id, {
-          ...applicationValues,
-          sales: recordedSales,
-          totalProceeds: recordedSales.length ? summary.grossProceeds : null,
-          sellingPricePerShare: null,
-        }, ledgerUser, existingIpo.updatedAt);
+        await savePersonalIpo({
+          operation: "application",
+          id: existingIpo.id,
+          version: getPersonalIpoVersion(existingIpo.updatedAt),
+          application,
+        });
       } else {
-        const values: PersonalIpoFormValues = {
-          ...applicationValues,
-          userId: ledgerUser.uid,
-          userName: ledgerUser.name,
-          ...(userEmail ? { userEmail } : {}),
-          ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
-          ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
-        };
-        await createPersonalIpo(values, ledgerUser);
+        createId.current ??= crypto.randomUUID();
+        await savePersonalIpo({
+          operation: "create",
+          id: createId.current,
+          application: {
+            ...application,
+            ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
+            ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
+          },
+        });
       }
       onSuccess?.();
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to record personal application.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to record personal application.");
     } finally {
+      saving.current = false;
       setIsSubmitting(false);
     }
   };
 
   return (
-    <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"} isOpen={isOpen} onClose={onClose} maxWidth="max-w-xl">
+    <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"}
+      isOpen={isOpen} onClose={() => { if (!saving.current) onClose(); }} closeDisabled={isSubmitting} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
         <div>
-          <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+          <label htmlFor={`${fieldId}-name`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
             IPO Name
           </label>
           <input
+            id={`${fieldId}-name`}
             type="text"
             className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3.5 text-white outline-none focus:border-ledger-primary transition"
             placeholder="e.g. Tata Technologies"
@@ -171,12 +172,13 @@ const ApplyPersonalIpoModal = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="phone-result-fields grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-category`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Category
             </label>
             <select
+              id={`${fieldId}-category`}
               value={category}
               onChange={(e) => setCategory(e.target.value as any)}
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary"
@@ -188,13 +190,15 @@ const ApplyPersonalIpoModal = ({
             </select>
           </div>
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-price`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Price / Share (₹)
             </label>
             <input
+              id={`${fieldId}-price`}
               type="number"
-              min="1"
-              step="any"
+              inputMode="decimal"
+              min="0.01"
+              step={pricePerShare === existingIpo?.pricePerShare ? "any" : "0.01"}
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
               placeholder="e.g. 500"
               value={pricePerShare || ""}
@@ -203,15 +207,16 @@ const ApplyPersonalIpoModal = ({
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+            <label htmlFor={`${fieldId}-lot`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
               Shares Per Lot
             </label>
             <input
+              id={`${fieldId}-lot`}
               type="number"
+              inputMode="numeric"
               min="1"
               className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary font-mono"
               placeholder="1"
-              aria-label="Shares per lot"
               value={lotSize}
               onChange={(e) => setLotSize(e.target.value)}
               required
@@ -220,10 +225,11 @@ const ApplyPersonalIpoModal = ({
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
+          <label htmlFor={`${fieldId}-date`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
             Expected Allotment Date (Optional)
           </label>
           <input
+            id={`${fieldId}-date`}
             type="date"
             className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3 text-white outline-none focus:border-ledger-primary"
             value={allotmentDate}
@@ -265,13 +271,13 @@ const ApplyPersonalIpoModal = ({
                   type="text"
                   value={app.label}
                   onChange={(e) => updateApplication(idx, { label: e.target.value })}
-                  aria-label={`Demat ${idx + 1} nickname`}
+                  aria-label={`Demat account ${idx + 1} name`}
                   placeholder={`Demat #${idx + 1} Nickname`}
                   className="max-xl:min-w-0 flex-1 h-9 rounded border border-ledger-line bg-[#151a20] px-3 text-xs text-white outline-none focus:border-ledger-primary"
                 />
                 <label className="w-20 shrink-0 text-xs text-ledger-gray">
                   Lots applied
-                  <input type="number" min={Math.max(1, app.allottedLots ?? 0)} step="1" required
+                  <input type="number" inputMode="numeric" min={Math.max(1, app.allottedLots ?? 0)} step="1" required
                     value={app.appliedLots || ""}
                     onChange={(e) => updateApplication(idx, { appliedLots: Number(e.target.value) })}
                     aria-label={`Lots applied for ${app.label}`}
@@ -281,6 +287,7 @@ const ApplyPersonalIpoModal = ({
                   <button
                     type="button"
                     onClick={() => handleRemoveDemat(idx)}
+                    aria-label={`Remove Demat account ${idx + 1}`}
                     className="p-1.5 text-ledger-gray hover:text-ledger-red transition"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -293,18 +300,18 @@ const ApplyPersonalIpoModal = ({
 
         {/* Financial Summary Preview */}
         <div className="rounded-xl border border-white/5 bg-black/30 p-4 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs text-ledger-gray">
+          <div className="flex items-center justify-between text-xs text-ledger-gray max-xl:flex-wrap max-xl:gap-2">
             <span>Amount per lot</span>
-            <span className="font-mono text-white">
+            <span className="font-mono text-white max-xl:ml-auto max-xl:whitespace-nowrap">
               ₹{amountPerApplication.toLocaleString("en-IN")}
             </span>
           </div>
-          <div className="flex items-center justify-between text-sm font-semibold border-t border-white/5 pt-2">
+          <div className="flex items-center justify-between text-sm font-semibold border-t border-white/5 pt-2 max-xl:flex-wrap max-xl:gap-2">
             <span className="flex items-center gap-1.5 text-ledger-primary">
               <Wallet className="h-4 w-4" />
               Total Blocked Amount:
             </span>
-            <span className="font-mono text-ledger-primary text-base">
+            <span className="font-mono text-ledger-primary text-base max-xl:ml-auto max-xl:whitespace-nowrap">
               ₹{totalBlockedAmount.toLocaleString("en-IN")}
             </span>
           </div>
@@ -316,7 +323,7 @@ const ApplyPersonalIpoModal = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 max-xl:flex-wrap pt-2">
+        <div className="phone-form-actions flex justify-end gap-3 max-xl:flex-wrap pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

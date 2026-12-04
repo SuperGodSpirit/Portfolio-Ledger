@@ -22,6 +22,7 @@ const variants: Record<ButtonVariant, string> = {
 
 const Button = ({ variant = "primary", className = "", isLoading = false, children, ...props }: ButtonProps) => (
   <button
+    data-ledger-button={variant}
     className={`inline-flex min-h-11 items-center justify-center gap-2 rounded border px-4 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60 ${variants[variant]} ${className}`}
     disabled={isLoading || props.disabled}
     {...props}

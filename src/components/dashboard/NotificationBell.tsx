@@ -6,16 +6,20 @@ import type { NotificationCategory } from "../../types/notification";
 
 interface NotificationBellProps {
   basePath: string;
+  insideMenu?: boolean;
+  onNavigate?: () => void;
 }
 
-export default function NotificationBell({ basePath }: NotificationBellProps) {
+export default function NotificationBell({ basePath, insideMenu = false, onNavigate }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { notifications, unreadCount, markAllAsRead, isLoading, loadError, readError } = useInAppNotifications();
   const preview = notifications.slice(0, 5);
+  const label = insideMenu ? "Notifications preview" : "Notifications";
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
   useEffect(() => {
+    if (insideMenu) return;
     function handleClickOutside(event: MouseEvent) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setIsOpen(false);
@@ -23,7 +27,7 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [insideMenu]);
 
   const getIcon = (category: NotificationCategory) => {
     switch (category) {
@@ -62,13 +66,13 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
     <div className="xl:relative" ref={dropdownRef}>
       <button
         type="button"
-        aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
+        aria-label={unreadCount ? `${label} (${unreadCount} unread)` : label}
         aria-expanded={isOpen}
         onClick={() => setIsOpen(open => !open)}
-        className="relative p-2 text-ledger-text-secondary hover:text-white transition-colors rounded-full hover:bg-white/5"
+        className={insideMenu ? "phone-menu-link text-left" : "relative p-2 text-ledger-text-secondary hover:text-white transition-colors rounded-full hover:bg-white/5"}
       >
         <Bell className="h-6 w-6" />
-        {unreadCount > 0 && (
+        {insideMenu ? <span>Notifications preview</span> : unreadCount > 0 && (
           <span className="absolute top-1 right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white ring-2 ring-[#0d1117]">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
@@ -76,7 +80,9 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 z-50 mt-2 w-96 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20] shadow-2xl shadow-black/50 max-xl:right-4 max-xl:top-full max-xl:flex max-xl:max-h-[calc(100dvh-6rem)] max-xl:max-w-[calc(100%-2rem)] max-xl:flex-col">
+        <div className={insideMenu
+          ? "mb-2 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20]"
+          : "absolute right-0 z-50 mt-2 w-96 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20] shadow-2xl shadow-black/50 max-xl:right-4 max-xl:top-full max-xl:flex max-xl:max-h-[calc(100dvh-6rem)] max-xl:max-w-[calc(100%-2rem)] max-xl:flex-col"}>
           <div className="flex items-center justify-between max-xl:shrink-0 max-xl:flex-wrap max-xl:gap-2 border-b border-ledger-line bg-white/[0.02] p-4">
             <h3 className="font-semibold text-white">Notifications</h3>
             {unreadCount > 0 && (
@@ -127,7 +133,7 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
           <div className="border-t border-ledger-line bg-white/[0.02] p-3 max-xl:shrink-0">
             <Link
               to={`${basePath}/notifications`}
-              onClick={() => setIsOpen(false)}
+              onClick={() => { setIsOpen(false); onNavigate?.(); }}
               className="block w-full text-center text-sm text-ledger-primary hover:text-white transition-colors font-medium py-1"
             >
               View All Notifications

@@ -1,13 +1,16 @@
-import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings } from "lucide-react";
-import { useState, useRef, useEffect, type ReactNode } from "react";
+import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings, Eye, EyeOff, Users } from "lucide-react";
+import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useStealth } from "../context/StealthContext";
 import Button from "../components/ui/Button";
 import AppVersion from "../components/ui/AppVersion";
 import RoleBadge from "../components/dashboard/RoleBadge";
 import { useSessionTimeout } from "../hooks/useSessionTimeout";
 import SessionTimeoutModal from "../components/ui/SessionTimeoutModal";
 import NotificationBell from "../components/dashboard/NotificationBell";
+import { usePhoneLayout } from "../hooks/usePhoneLayout";
+import PhoneNavigation, { PhoneHeader } from "../components/phone/PhoneNavigation";
 
 type DashboardLayoutProps = {
   title: string;
@@ -15,6 +18,8 @@ type DashboardLayoutProps = {
   readOnly?: boolean;
   basePath?: string;
   headerRight?: ReactNode;
+  phoneTitle?: string;
+  phoneHome?: boolean;
   children: ReactNode;
 };
 
@@ -23,19 +28,28 @@ const DashboardLayout = ({
   subtitle,
   readOnly = false,
   headerRight,
+  phoneTitle,
+  phoneHome = false,
   children,
 }: DashboardLayoutProps) => {
   const { ledgerUser, logout } = useAuth();
+  const { isStealthMode, toggleStealthMode } = useStealth();
   const { showWarning, resetTimer, forceLogout } = useSessionTimeout();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const isPhone = usePhoneLayout();
 
   useEffect(() => {
     setIsMenuOpen(false);
   }, [location.pathname]);
 
+  useLayoutEffect(() => {
+    if (isPhone) window.scrollTo(0, 0);
+  }, [isPhone, location.pathname]);
+
   useEffect(() => {
+    if (isPhone) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
         setIsMenuOpen(false);
@@ -43,17 +57,22 @@ const DashboardLayout = ({
     };
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [isPhone]);
 
   const basePath = ledgerUser ? `/${ledgerUser.role}` : "";
   const navLinks = [
     { name: "Dashboard", to: basePath, icon: LayoutDashboard, exact: true },
     { name: "Market IPOs", to: `${basePath}/market`, icon: BarChart3 },
+    { name: "Personal Ledger", to: `${basePath}/personal`, icon: WalletCards },
     { name: "Analytics", to: `${basePath}/analytics`, icon: BarChart3 },
     { name: "History", to: `${basePath}/ipos`, icon: History },
     { name: "Settlements", to: `${basePath}/settlements`, icon: ArrowRightLeft },
     { name: "Settings", to: `${basePath}/settings`, icon: Settings },
   ];
+
+  if (ledgerUser && (ledgerUser.role !== "viewer" || ledgerUser.portfolios.length > 0)) {
+    navLinks.splice(1, 0, { name: "Group portfolios", to: `${basePath}/groups`, icon: Users });
+  }
 
   if (ledgerUser?.role === "owner" || ledgerUser?.role === "manager") {
     navLinks.push({ name: "Audit", to: `${basePath}/audit`, icon: Shield });
@@ -62,7 +81,8 @@ const DashboardLayout = ({
   }
 
   return (
-    <main className="min-h-screen bg-ledger-ink text-ledger-steel">
+    <main className={isPhone ? "phone-shell" : "min-h-screen bg-ledger-ink text-ledger-steel"}>
+      {isPhone ? <PhoneHeader basePath={basePath} /> : (
       <header className="sticky top-0 z-40 border-b border-white/5 bg-ledger-ink/95 backdrop-blur-sm">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 max-sm:gap-2 px-4 py-4 sm:gap-6 sm:px-6">
           <div className="flex items-center gap-6 max-xl:min-w-0">
@@ -97,7 +117,7 @@ const DashboardLayout = ({
                 </Button>
                 
                 {isMenuOpen && (
-                  <div className="absolute right-4 top-full mt-3 w-56 max-sm:z-50 max-sm:max-w-[calc(100%-2rem)] max-xl:max-h-[calc(100dvh-6rem)] max-xl:overflow-y-auto rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50 sm:right-0">
+                  <div className="absolute right-4 top-full mt-3 max-h-[calc(100dvh-6rem)] w-56 overflow-y-auto max-sm:z-50 max-sm:max-w-[calc(100%-2rem)] rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50 sm:right-0">
                     <nav className="space-y-1">
                       {navLinks.map((link) => (
                         <NavLink
@@ -117,6 +137,11 @@ const DashboardLayout = ({
                         </NavLink>
                       ))}
                     </nav>
+                    <button type="button" aria-pressed={isStealthMode} onClick={toggleStealthMode}
+                      className="flex w-full items-center gap-3 rounded px-4 py-2.5 text-sm font-medium text-[#8793a3] hover:bg-[#151a20] hover:text-white">
+                      {isStealthMode ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
+                      Privacy mode
+                    </button>
                     <div className="mt-2 flex items-center justify-between gap-2 border-t border-ledger-line px-3 pb-1 pt-3">
                       <span className="text-xs text-ledger-gray">Portfolio Ledger</span>
                       <AppVersion />
@@ -133,9 +158,17 @@ const DashboardLayout = ({
           </div>
         </div>
       </header>
+      )}
 
-      <div className="mx-auto flex max-w-[1400px] max-xl:[overflow-wrap:anywhere]">
-        <div className="flex-1 p-4 max-xl:min-w-0 sm:p-6 md:p-8">
+      <div className={isPhone ? "phone-content" : "mx-auto flex max-w-[1400px] max-xl:[overflow-wrap:anywhere]"}>
+        <div className={isPhone ? undefined : "flex-1 p-4 max-xl:min-w-0 sm:p-6 md:p-8"}>
+          {isPhone ? (!phoneHome && (
+            <section className="phone-page-heading">
+              <h1>{phoneTitle ?? subtitle}</h1>
+              {phoneTitle && subtitle !== phoneTitle && <p>{subtitle}</p>}
+              {headerRight}
+            </section>
+          )) : (
           <section className="mb-6 flex flex-col justify-between gap-4 border-b border-ledger-line pb-6 md:mb-8 md:flex-row md:items-end">
             <div className="max-xl:min-w-0">
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#8793a3]">{ledgerUser?.name}</p>
@@ -147,6 +180,7 @@ const DashboardLayout = ({
               </div>
             )}
           </section>
+          )}
           {children}
         </div>
       </div>
@@ -157,11 +191,18 @@ const DashboardLayout = ({
         onLogoutNow={forceLogout}
       />
 
-      <footer className="mt-auto py-6 border-t border-ledger-line text-center px-4">
+      <footer className={isPhone ? "phone-footer" : "mt-auto py-6 border-t border-ledger-line text-center px-4"}>
         <p className="text-[10px] uppercase tracking-widest text-[#596574] leading-relaxed max-w-4xl mx-auto">
           Information provided by Portfolio Ledger is for tracking, reporting, and analytical purposes only and does not constitute financial, legal, accounting, tax, or investment advice.
         </p>
       </footer>
+      {isPhone && ledgerUser && (
+        <PhoneNavigation
+          basePath={basePath}
+          links={navLinks}
+          onLogout={logout}
+        />
+      )}
     </main>
   );
 };

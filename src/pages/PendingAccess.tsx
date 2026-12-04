@@ -19,7 +19,7 @@ const PendingAccess = () => {
     }
 
     return (
-        <div className="min-h-screen bg-[#0a0d11] text-white flex flex-col md:flex-row">
+        <div className="phone-status min-h-screen bg-[#0a0d11] text-white flex flex-col md:flex-row">
             {/* Desktop Left / Mobile Bottom: Intro Section */}
             <div className="flex-1 p-6 md:p-12 lg:p-20 order-2 md:order-1 flex flex-col justify-center border-t md:border-t-0 md:border-r border-ledger-line">
                 <div className="max-w-xl mx-auto md:mx-0 w-full space-y-12">
