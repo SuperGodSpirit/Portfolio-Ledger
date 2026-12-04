@@ -1,5 +1,6 @@
 import { Handler } from "@netlify/functions";
 import { getApps, initializeApp, cert } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 
 let isInitialized = false;
@@ -37,12 +38,27 @@ export const handler: Handler = async (event, context) => {
   }
 
   try {
-    initializeFirebase();
-    const db = getFirestore();
+    const authHeader = event.headers.authorization || event.headers.Authorization;
+    const idToken = authHeader?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!idToken) {
+      return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized: Missing or malformed bearer token" }) };
+    }
 
-    // Verify admin token (optional but highly recommended)
-    // For simplicity, we just execute the cleanup. 
-    // In a strict prod environment, you would check an Authorization header here.
+    initializeFirebase();
+    const auth = getAuth();
+    let callerUid: string;
+    try {
+      callerUid = (await auth.verifyIdToken(idToken, true)).uid;
+    } catch {
+      return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized: Invalid token" }) };
+    }
+
+    const db = getFirestore();
+    const callerDoc = await db.collection("users").doc(callerUid).get();
+    const caller = callerDoc.data();
+    if (caller?.status !== "active" || (caller.role !== "owner" && caller.role !== "manager")) {
+      return { statusCode: 403, body: JSON.stringify({ error: "Forbidden: Insufficient permissions" }) };
+    }
 
     // 90 days ago
     const cutoffDate = new Date();
@@ -79,11 +95,11 @@ export const handler: Handler = async (event, context) => {
       })
     };
 
-  } catch (error: any) {
+  } catch (error) {
     console.error("Cleanup Error:", error);
     return {
       statusCode: 500,
-      body: JSON.stringify({ error: "Internal Server Error", details: error.message })
+      body: JSON.stringify({ error: "Internal Server Error" })
     };
   }
 };

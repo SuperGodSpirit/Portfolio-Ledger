@@ -138,11 +138,11 @@ service cloud.firestore {
     // MARKET IPOS COLLECTION
     // ==========================================
     match /market_ipos/{ipoId} {
-      allow read: if isAuthenticated();
+      allow read: if isActiveUser();
       allow write: if false; // Only backend scraper
     }
     match /market_ipos_meta/{metaId} {
-      allow read: if isAuthenticated();
+      allow read: if isActiveUser();
       allow write: if false;
     }
     
@@ -150,15 +150,15 @@ service cloud.firestore {
     // IPO OUTLOOKS & DEEP DIVES
     // ==========================================
     match /ipoOutlooks/{outlookId} {
-      allow read: if isAuthenticated();
+      allow read: if isActiveUser();
       allow write: if false; // Only backend scraper/AI logic
     }
     match /ipoDeepDives/{deepDiveId} {
-      allow read: if isAuthenticated();
+      allow read: if isActiveUser();
       allow write: if false; 
     }
     match /ipoDeepDiveHistory/{historyId} {
-      allow read: if isAuthenticated();
+      allow read: if isActiveUser();
       allow write: if false; 
     }
     

@@ -54,21 +54,22 @@ export const handler: Handler = async (event, context) => {
     const idToken = authHeader.split("Bearer ")[1];
     let decodedToken;
     try {
-      decodedToken = await auth.verifyIdToken(idToken);
+      decodedToken = await auth.verifyIdToken(idToken, true);
     } catch (error) {
       return { statusCode: 401, body: JSON.stringify({ error: "Unauthorized: Invalid Token" }) };
     }
 
     const callerUid = decodedToken.uid;
 
-    // 2. Verify Role
+    // 2. Verify active admin access
     const userDoc = await db.collection("users").doc(callerUid).get();
     if (!userDoc.exists) {
       return { statusCode: 403, body: JSON.stringify({ error: "Forbidden: User not found" }) };
     }
     
-    const callerRole = userDoc.data()?.role;
-    if (callerRole !== "owner" && callerRole !== "manager") {
+    const caller = userDoc.data();
+    const callerRole = caller?.role;
+    if (caller?.status !== "active" || (callerRole !== "owner" && callerRole !== "manager")) {
       return { statusCode: 403, body: JSON.stringify({ error: "Forbidden: Insufficient permissions" }) };
     }
 

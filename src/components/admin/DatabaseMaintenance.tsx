@@ -1,7 +1,9 @@
 import { useState } from "react";
 import Button from "../ui/Button";
+import { useAuth } from "../../context/AuthContext";
 
 export default function DatabaseMaintenance() {
+  const { firebaseUser } = useAuth();
   const [isCleaning, setIsCleaning] = useState(false);
 
   const handleCleanup = async () => {
@@ -9,13 +11,25 @@ export default function DatabaseMaintenance() {
       return;
     }
 
+    if (!firebaseUser) {
+      alert("Sign in to run cleanup.");
+      return;
+    }
+
     setIsCleaning(true);
     try {
-      const res = await fetch('/.netlify/functions/cleanupNotifications', { method: 'POST' });
-      const data = await res.json();
-      alert(data.message || "Cleanup completed");
-    } catch (e) {
-      alert("Cleanup failed.");
+      const token = await firebaseUser.getIdToken();
+      const response = await fetch("/.netlify/functions/cleanupNotifications", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || "Cleanup failed.");
+      }
+      alert(data.message || "Cleanup completed.");
+    } catch (error) {
+      alert(error instanceof Error ? error.message : "Cleanup failed.");
     } finally {
       setIsCleaning(false);
     }
