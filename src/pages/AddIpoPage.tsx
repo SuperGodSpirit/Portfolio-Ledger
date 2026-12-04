@@ -90,6 +90,7 @@ const AddIpoPage = ({ basePath }: AddIpoPageProps) => {
         </div>
       ) : null}
       <IpoForm
+        enableIpoCatalog
         portfolios={portfolios}
         initialValues={initialValues}
         submitLabel="Create IPO"

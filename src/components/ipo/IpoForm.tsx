@@ -5,9 +5,11 @@ import type { Portfolio, PortfolioId, PortfolioMember } from "../../types/portfo
 import Button from "../ui/Button";
 import { calculateIpoSettlement, getGroupIpoStage } from "../../utils/calculationEngine";
 import SettlementPreview from "./SettlementPreview";
+import IpoNamePicker from "./IpoNamePicker";
 
 type IpoFormProps = {
   portfolios: Portfolio[];
+  enableIpoCatalog?: boolean;
   initialValues?: Partial<IpoFormValues>;
   submitLabel: string;
   isSubmitting: boolean;
@@ -46,6 +48,7 @@ const createEntriesForPortfolio = (
 
 const IpoForm = ({
   portfolios,
+  enableIpoCatalog = false,
   initialValues,
   submitLabel,
   isSubmitting,
@@ -196,15 +199,16 @@ const IpoForm = ({
   return (
     <form className="space-y-6" onSubmit={handleSubmit}>
       <section className="grid gap-4 rounded border border-ledger-line bg-ledger-panel p-5 md:grid-cols-4">
-        <label className="block">
-          <span className="mb-2 block text-sm font-medium text-[#c1cad6]">IPO Name</span>
-          <input
-            className="h-11 w-full rounded border border-ledger-line bg-[#101418] px-3 text-white outline-none transition focus:border-ledger-green"
-            value={ipoName}
-            onChange={(event) => setIpoName(event.target.value)}
-            required
-          />
-        </label>
+        <IpoNamePicker value={ipoName} onChange={setIpoName}
+          onSelect={enableIpoCatalog ? (ipo) => {
+            setIpoName(ipo.name);
+            setLotValueStr(ipo.priceMax !== null && ipo.lotSize !== null
+              ? (ipo.priceMax * ipo.lotSize).toFixed(2)
+              : "");
+            setAllotmentDate(ipo.allotmentDate ?? "");
+          } : undefined}
+          inputClass="h-11 w-full rounded border border-ledger-line bg-[#101418] px-3 text-white outline-none transition focus:border-ledger-green"
+          labelClass="mb-2 block text-sm font-medium text-[#c1cad6]" />
 
         <label className="block">
           <span className="mb-2 block text-sm font-medium text-[#c1cad6]">Portfolio</span>

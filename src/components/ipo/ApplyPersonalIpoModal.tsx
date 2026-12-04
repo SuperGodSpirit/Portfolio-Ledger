@@ -1,6 +1,7 @@
 import { useState, useEffect, useId, useRef, type FormEvent } from "react";
 import Modal from "../ui/Modal";
 import Button from "../ui/Button";
+import IpoNamePicker from "./IpoNamePicker";
 import { useAuth } from "../../context/AuthContext";
 import { getPersonalIpoVersion, savePersonalIpo } from "../../services/personalIpoService";
 import type { PersonalIpoApplicationInput, PersonalIpoRecord, DematApplicationDetail } from "../../types/personal-ipo";
@@ -34,6 +35,7 @@ const ApplyPersonalIpoModal = ({
   const createId = useRef<string | null>(null);
   const fieldId = useId();
   const [ipoName, setIpoName] = useState("");
+  const [listing, setListing] = useState<{ marketIpoId?: string; listingDate?: string | null } | null>(null);
   const [category, setCategory] = useState<"retail" | "shni" | "bhni" | "other">("retail");
   const [lotSize, setLotSize] = useState("");
   const [pricePerShare, setPricePerShare] = useState<number>(0);
@@ -48,6 +50,7 @@ const ApplyPersonalIpoModal = ({
     if (isOpen) {
       const knownLotSize = existingIpo?.lotSize ?? prefill?.lotSize;
       setIpoName(existingIpo?.ipoName ?? prefill?.ipoName ?? "");
+      setListing(prefill ?? null);
       setLotSize(knownLotSize ? String(knownLotSize) : "");
       setPricePerShare(existingIpo?.pricePerShare ?? prefill?.pricePerShare ?? 0);
       setAllotmentDate(existingIpo?.allotmentDate ?? prefill?.allotmentDate ?? "");
@@ -138,8 +141,8 @@ const ApplyPersonalIpoModal = ({
           id: createId.current,
           application: {
             ...application,
-            ...(prefill?.marketIpoId ? { marketIpoId: prefill.marketIpoId } : {}),
-            ...(prefill?.listingDate ? { listingDate: prefill.listingDate } : {}),
+            ...(listing?.marketIpoId ? { marketIpoId: listing.marketIpoId } : {}),
+            ...(listing?.listingDate ? { listingDate: listing.listingDate } : {}),
           },
         });
       }
@@ -157,20 +160,17 @@ const ApplyPersonalIpoModal = ({
     <Modal title={existingIpo ? "Edit Personal IPO Application" : "Record Personal IPO Application"}
       isOpen={isOpen} onClose={() => { if (!saving.current) onClose(); }} closeDisabled={isSubmitting} maxWidth="max-w-xl">
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
-        <div>
-          <label htmlFor={`${fieldId}-name`} className="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5">
-            IPO Name
-          </label>
-          <input
-            id={`${fieldId}-name`}
-            type="text"
-            className="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3.5 text-white outline-none focus:border-ledger-primary transition"
-            placeholder="e.g. Tata Technologies"
-            value={ipoName}
-            onChange={(e) => setIpoName(e.target.value)}
-            required
-          />
-        </div>
+        <IpoNamePicker value={ipoName}
+          onChange={(name) => { setIpoName(name); setListing(null); }}
+          onSelect={existingIpo ? undefined : (ipo) => {
+            setIpoName(ipo.name);
+            setListing(ipo);
+            setPricePerShare(ipo.priceMax ?? 0);
+            setLotSize(ipo.lotSize === null ? "" : String(ipo.lotSize));
+            setAllotmentDate(ipo.allotmentDate ?? "");
+          }}
+          inputClass="w-full h-11 rounded border border-ledger-line bg-[#11171d] px-3.5 text-white outline-none focus:border-ledger-primary transition"
+          labelClass="block text-xs font-medium text-ledger-gray uppercase tracking-wider mb-1.5" />
 
         <div className="phone-result-fields grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>

@@ -29,7 +29,7 @@ jobs:
       run: npm ci
       
     - name: Test scraper parsing
-      run: node --test scripts/scrape-ipos.test.js
+        run: node --test scripts/scrape-ipos.test.js scripts/sync-ipo-catalog.test.js
 
     - name: Run Scraper & AI Analysis
       working-directory: ./scripts
@@ -41,3 +41,10 @@ jobs:
       run: |
         node scrape-ipos.js
         npx tsx generate-outlooks.ts
+
+    - name: Refresh application IPO catalog
+      if: ${{ !cancelled() }}
+      working-directory: ./scripts
+      env:
+        FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      run: node sync-ipo-catalog.js
