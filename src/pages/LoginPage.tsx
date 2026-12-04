@@ -249,6 +249,10 @@ const LoginPage = () => {
         ) : null}
       </div>
 
+      <Link to="/enquiry" className="mt-5 block text-center text-sm font-medium text-ledger-blue hover:underline">
+        Enquire about access
+      </Link>
+
       <div className="mt-12 pt-6 border-t border-ledger-line text-center space-y-4 max-sm:mt-8">
         <p className="text-[11px] leading-relaxed text-ledger-gray">
           By using PaisaFolio, you agree to the <Link to="/terms" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Terms & Conditions</Link> and <Link to="/privacy" className="text-ledger-blue hover:text-white underline-offset-2 hover:underline transition">Privacy Policy</Link>.

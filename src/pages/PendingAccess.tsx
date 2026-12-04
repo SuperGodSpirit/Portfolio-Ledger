@@ -1,7 +1,17 @@
 import Spinner from "../components/ui/Spinner";
 import { Lock, Search, Users, Shield } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+
+const telegramRequestLink = (email: string | null) => {
+    const message = [
+        "Hi,",
+        "I've created a PaisaFolio account and would like to request access. Could you please approve my account?",
+        email ? `My PaisaFolio sign-in email is ${email}.` : null,
+        "Thank you!",
+    ].filter(Boolean).join("\n\n");
+    return `https://t.me/Hi403tou4?text=${encodeURIComponent(message)}`;
+};
 
 const PendingAccess = () => {
     const { firebaseUser, ledgerUser, isLoading, logout } = useAuth();
@@ -103,13 +113,19 @@ const PendingAccess = () => {
 
                     <div className="pt-6 border-t border-ledger-line/50 flex flex-col gap-3">
                         <a
-                            href="https://t.me/Hi403tou4"
+                            href={telegramRequestLink(firebaseUser.email)}
                             target="_blank"
                             rel="noreferrer"
                             className="w-full flex items-center justify-center px-4 py-3 bg-ledger-green text-black font-semibold rounded hover:bg-ledger-green/90 transition-colors"
                         >
                             Request Access via Telegram
                         </a>
+                        <Link
+                            to="/enquiry"
+                            className="w-full flex items-center justify-center px-4 py-3 border border-ledger-line bg-ledger-panel text-ledger-steel font-semibold rounded hover:bg-white/5 transition-colors"
+                        >
+                            Send an Enquiry
+                        </Link>
                         <button
                             onClick={logout}
                             className="w-full px-4 py-3 text-sm text-[#8793a3] hover:text-white hover:bg-white/5 rounded transition-colors font-medium"

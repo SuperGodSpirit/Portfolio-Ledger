@@ -24,6 +24,7 @@ const TermsConditionsPage = React.lazy(() => import("./pages/TermsConditionsPage
 const ReportsExportPage = React.lazy(() => import("./pages/ReportsExportPage"));
 const MarketIposPage = React.lazy(() => import("./pages/MarketIposPage"));
 const SettingsPage = React.lazy(() => import("./pages/SettingsPage"));
+const EnquiryPage = React.lazy(() => import("./pages/EnquiryPage"));
 const PendingAccess = React.lazy(() => import("./pages/PendingAccess"));
 const DeactivatedAccess = React.lazy(() => import("./pages/DeactivatedAccess"));
 const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
@@ -60,6 +61,7 @@ const App = () => {
       <Routes>
         <Route path="/" element={<RoleRedirect />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/enquiry" element={<EnquiryPage />} />
         <Route path="/pending" element={<PendingAccess />} />
         <Route path="/deactivated" element={<DeactivatedAccess />} />
         <Route path="/privacy" element={<PrivacyPolicyPage />} />
