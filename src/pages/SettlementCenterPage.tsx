@@ -166,7 +166,7 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
           <ul className="space-y-3">
             {settlements.map((s) => (
               <li key={`${s.ipoId}-${s.id}`} className="flex flex-col md:flex-row md:items-center gap-4 rounded-xl border border-white/5 bg-ledger-panel/80 p-5 backdrop-blur-md transition-all hover:-translate-y-1 hover:shadow-lg">
-                <div className="flex-1">
+                <div className="max-xl:min-w-0 flex-1">
                   <div className="mb-2 flex items-center gap-3">
                     <span className="text-xs font-semibold text-[#8793a3] uppercase tracking-wider">{s.portfolioId === "portfolioAlpha" ? "Alpha" : "Beta"}</span>
                     <span className="text-[#4b5563]">•</span>
@@ -174,8 +174,8 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
                       {s.ipoName}
                     </Link>
                   </div>
-                  <div className="flex items-center gap-3 text-sm">
-                    <span className="font-medium text-white min-w-16">{s.from}</span>
+                  <div className="flex items-center gap-3 text-sm max-xl:flex-wrap max-xl:gap-y-1">
+                    <span className="font-medium text-white xl:min-w-16">{s.from}</span>
                     <span className="text-ledger-gray">pays</span>
                     <span className="font-mono font-semibold text-ledger-green">
                       {s.amount.toLocaleString("en-IN", { style: "currency", currency: "INR" })}
@@ -186,7 +186,7 @@ const SettlementCenterPage = ({ basePath }: SettlementCenterPageProps) => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-3 max-xl:shrink-0 max-xl:flex-wrap">
                   <span className={`font-mono text-xs font-semibold uppercase tracking-wider px-2.5 py-1 rounded ${
                     s.status === "settled" ? "bg-ledger-green/20 text-ledger-green" : "bg-ledger-amber/20 text-ledger-amber"
                   }`}>

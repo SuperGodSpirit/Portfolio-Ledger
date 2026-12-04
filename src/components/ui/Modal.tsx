@@ -35,7 +35,7 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
       onClick={onClose}
     >
       <div 
-        className={`w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded border border-ledger-line bg-ledger-panel p-6 shadow-ledger relative`}
+        className={`relative w-full ${maxWidth} max-h-[90vh] overflow-y-auto rounded border border-ledger-line bg-ledger-panel p-6 shadow-ledger max-sm:p-4 max-xl:min-w-0 max-xl:max-h-[90dvh] max-xl:overscroll-contain max-xl:[overflow-wrap:anywhere]`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
@@ -44,7 +44,7 @@ const Modal = ({ title, isOpen, onClose, children, maxWidth = "max-w-md" }: Moda
           </h2>
           <button
             type="button"
-            className="text-ledger-muted hover:text-red-400 transition-colors"
+            className="max-xl:shrink-0 text-ledger-muted hover:text-red-400 transition-colors"
             onClick={onClose}
             aria-label="Close modal"
           >

@@ -59,7 +59,7 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
   };
 
   return (
-    <div className="relative" ref={dropdownRef}>
+    <div className="xl:relative" ref={dropdownRef}>
       <button
         type="button"
         aria-label={unreadCount ? `Notifications (${unreadCount} unread)` : "Notifications"}
@@ -76,8 +76,8 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-xl bg-[#151a20] border border-ledger-line shadow-2xl shadow-black/50 z-50 overflow-hidden">
-          <div className="flex items-center justify-between p-4 border-b border-ledger-line bg-white/[0.02]">
+        <div className="absolute right-0 z-50 mt-2 w-96 overflow-hidden rounded-xl border border-ledger-line bg-[#151a20] shadow-2xl shadow-black/50 max-xl:right-4 max-xl:top-full max-xl:flex max-xl:max-h-[calc(100dvh-6rem)] max-xl:max-w-[calc(100%-2rem)] max-xl:flex-col">
+          <div className="flex items-center justify-between max-xl:shrink-0 max-xl:flex-wrap max-xl:gap-2 border-b border-ledger-line bg-white/[0.02] p-4">
             <h3 className="font-semibold text-white">Notifications</h3>
             {unreadCount > 0 && (
               <button
@@ -92,7 +92,7 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
           {(loadError || readError) && (
             <p role="status" className="px-4 py-2 text-xs text-ledger-amber">{readError || loadError}</p>
           )}
-          <div className="max-h-[60vh] overflow-y-auto custom-scrollbar">
+          <div className="max-h-[60vh] overflow-y-auto custom-scrollbar max-xl:min-h-0 max-xl:[overflow-wrap:anywhere]">
             {isLoading && preview.length === 0 ? (
               <p role="status" className="p-4 text-center text-sm text-ledger-gray">Loading notifications…</p>
             ) : preview.length === 0 ? (
@@ -124,7 +124,7 @@ export default function NotificationBell({ basePath }: NotificationBellProps) {
             )}
           </div>
 
-          <div className="p-3 border-t border-ledger-line bg-white/[0.02]">
+          <div className="border-t border-ledger-line bg-white/[0.02] p-3 max-xl:shrink-0">
             <Link
               to={`${basePath}/notifications`}
               onClick={() => setIsOpen(false)}

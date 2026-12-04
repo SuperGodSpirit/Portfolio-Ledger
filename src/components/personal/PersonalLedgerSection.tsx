@@ -214,7 +214,7 @@ const PersonalLedgerSection = ({
       </div>
 
       {/* Action Bar & Filters */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-ledger-line pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
         {/* Status Filter Tabs */}
         <div className="flex flex-wrap items-center gap-1.5 bg-[#0e1318] p-1 rounded-lg border border-ledger-line">
           {[
@@ -239,7 +239,7 @@ const PersonalLedgerSection = ({
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 max-xl:flex-wrap">
           {ipos.some(isRealizedPersonalIpo) && isSelf && (
             <Button
               type="button"
@@ -290,10 +290,10 @@ const PersonalLedgerSection = ({
           )}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-ledger-line bg-[#0e1318]">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-[#12171d] text-ledger-gray uppercase font-semibold border-b border-ledger-line">
-              <tr>
+        <div className="xl:overflow-x-auto xl:rounded-xl xl:border xl:border-ledger-line xl:bg-[#0e1318]">
+          <table role="table" className="w-full text-left text-xs max-xl:block">
+            <thead role="rowgroup" className="border-b border-ledger-line bg-[#12171d] font-semibold uppercase text-ledger-gray max-xl:sr-only">
+              <tr role="row">
                 <th className="py-3 px-4">IPO Name</th>
                 <th className="py-3 px-4">Category</th>
                 <th className="py-3 px-4">Demats Applied</th>
@@ -304,29 +304,33 @@ const PersonalLedgerSection = ({
                 {!readOnly && <th className="py-3 px-4 text-right">Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-ledger-line/50">
+            <tbody role="rowgroup" className="max-xl:block max-xl:space-y-3 xl:divide-y xl:divide-ledger-line/50">
               {filteredIpos.map((ipo) => {
                 const allottedCost = getPersonalIpoAllottedShares(ipo) * ipo.pricePerShare;
                 return (
-                  <tr key={ipo.id} className="hover:bg-white/[0.02] transition">
-                    <td className="py-3.5 px-4">
+                  <tr key={ipo.id} role="row" className="transition max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-3 max-xl:gap-y-4 max-xl:rounded-xl max-xl:border max-xl:border-ledger-line max-xl:bg-[#0e1318] max-xl:p-4 max-xl:[&>td]:min-w-0 xl:hover:bg-white/[0.02]">
+                    <td role="cell" className="col-span-2 px-4 py-3.5 max-xl:p-0">
                       <span className="font-semibold text-white block">{ipo.ipoName}</span>
                       <span className="text-[10px] text-ledger-gray">
                         {ipo.allotmentDate ? `Allotment: ${ipo.allotmentDate}` : "Date N/A"}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 uppercase text-ledger-gray font-mono">
+                    <td role="cell" className="px-4 py-3.5 font-mono uppercase text-ledger-gray max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block font-sans normal-case xl:hidden">Category</span>
                       {ipo.category}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-white">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-white max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block font-sans text-ledger-gray xl:hidden">Demats Applied</span>
                       <span className="px-2 py-0.5 rounded bg-white/5 border border-white/5">
                         {ipo.applicationsCount} {ipo.applicationsCount === 1 ? "Demat" : "Demats"}
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-ledger-gray">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Blocked (₹)</span>
                       {formatStealthMoney(`₹${ipo.totalBlockedAmount.toLocaleString("en-IN")}`)}
                     </td>
-                    <td className="py-3.5 px-4">
+                    <td role="cell" className="px-4 py-3.5 max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block text-ledger-gray xl:hidden">Status</span>
                       {ipo.status === "applied" && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/10 text-ledger-amber border border-amber-500/20 text-[11px] font-medium">
                           <Clock className="h-3 w-3" />
@@ -352,12 +356,14 @@ const PersonalLedgerSection = ({
                         </span>
                       )}
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-ledger-gray">
+                    <td role="cell" className="px-4 py-3.5 font-mono text-ledger-gray max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block font-sans xl:hidden">Allotted Cost</span>
                       {ipo.allottedCount > 0
                         ? formatStealthMoney(`₹${allottedCost.toLocaleString("en-IN")}`)
                         : "—"}
                     </td>
-                    <td className="py-3.5 px-4 font-mono font-semibold">
+                    <td role="cell" className="px-4 py-3.5 font-mono font-semibold max-xl:p-0">
+                      <span aria-hidden="true" className="mb-1 block font-sans font-normal text-ledger-gray xl:hidden">Personal Profit</span>
                       {ipo.status === "not_allotted" ? (
                         <span className="text-ledger-gray">₹0</span>
                       ) : (
@@ -367,13 +373,14 @@ const PersonalLedgerSection = ({
                       )}
                     </td>
                     {!readOnly && (
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
+                      <td role="cell" className="col-span-2 px-4 py-3.5 text-right max-xl:border-t max-xl:border-ledger-line max-xl:px-0 max-xl:pb-0 max-xl:pt-2">
+                        <div className="flex items-center justify-end gap-1.5 max-xl:gap-2">
                           <button
                             type="button"
                             onClick={() => setSelectedIpoForResult(ipo)}
-                            className="p-1.5 rounded hover:bg-white/5 text-ledger-blue transition"
+                            className="rounded p-1.5 text-ledger-blue transition hover:bg-white/5 max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
                             title="Update Allotment & Listing Gain"
+                            aria-label={`Update allotment and listing gain for ${ipo.ipoName}`}
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
@@ -381,8 +388,9 @@ const PersonalLedgerSection = ({
                             <button
                               type="button"
                               onClick={() => handleDelete(ipo)}
-                              className="p-1.5 rounded hover:bg-white/5 text-ledger-gray hover:text-ledger-red transition"
+                              className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-ledger-red max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
                               title="Delete Record"
+                              aria-label={`Delete ${ipo.ipoName}`}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>

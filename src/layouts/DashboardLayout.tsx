@@ -64,13 +64,13 @@ const DashboardLayout = ({
   return (
     <main className="min-h-screen bg-ledger-ink text-ledger-steel">
       <header className="sticky top-0 z-40 border-b border-white/5 bg-ledger-ink/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-4 sm:gap-6 sm:px-6">
-          <div className="flex items-center gap-6">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 max-sm:gap-2 px-4 py-4 sm:gap-6 sm:px-6">
+          <div className="flex items-center gap-6 max-xl:min-w-0">
             <Link
               to={ledgerUser ? `/${ledgerUser.role}` : "/"}
               className="flex items-center gap-4 transition hover:opacity-80"
             >
-              <div className="flex h-11 w-11 items-center justify-center rounded border border-ledger-line bg-[#0a0d11]">
+              <div className="flex h-11 w-11 max-xl:shrink-0 items-center justify-center rounded border border-ledger-line bg-[#0a0d11]">
                 <WalletCards className="h-5 w-5 text-ledger-green" aria-hidden="true" />
               </div>
               <div className="hidden sm:block">
@@ -81,10 +81,10 @@ const DashboardLayout = ({
               </div>
             </Link>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 max-sm:gap-2 max-xl:shrink-0">
             {ledgerUser && <NotificationBell basePath={basePath} />}
             {ledgerUser && (
-              <div className="relative z-50" ref={menuRef}>
+              <div className="sm:relative sm:z-50" ref={menuRef}>
                 <Button
                   type="button"
                   variant="secondary"
@@ -97,7 +97,7 @@ const DashboardLayout = ({
                 </Button>
                 
                 {isMenuOpen && (
-                  <div className="absolute top-full right-0 mt-3 w-56 rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50">
+                  <div className="absolute right-4 top-full mt-3 w-56 max-sm:z-50 max-sm:max-w-[calc(100%-2rem)] max-xl:max-h-[calc(100dvh-6rem)] max-xl:overflow-y-auto rounded border border-ledger-line bg-[#0a0d11] p-2 shadow-xl shadow-black/50 sm:right-0">
                     <nav className="space-y-1">
                       {navLinks.map((link) => (
                         <NavLink
@@ -126,7 +126,7 @@ const DashboardLayout = ({
               </div>
             )}
             {ledgerUser && !readOnly && ledgerUser.role !== 'owner' && ledgerUser.role !== 'manager' ? <RoleBadge role={ledgerUser.role} /> : null}
-            <Button type="button" variant="secondary" onClick={logout}>
+            <Button type="button" variant="secondary" onClick={logout} aria-label="Sign out">
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Sign out</span>
             </Button>
@@ -134,15 +134,15 @@ const DashboardLayout = ({
         </div>
       </header>
 
-      <div className="mx-auto flex max-w-[1400px]">
-        <div className="flex-1 p-4 sm:p-6 md:p-8">
+      <div className="mx-auto flex max-w-[1400px] max-xl:[overflow-wrap:anywhere]">
+        <div className="flex-1 p-4 max-xl:min-w-0 sm:p-6 md:p-8">
           <section className="mb-6 flex flex-col justify-between gap-4 border-b border-ledger-line pb-6 md:mb-8 md:flex-row md:items-end">
-            <div>
+            <div className="max-xl:min-w-0">
               <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#8793a3]">{ledgerUser?.name}</p>
-              <h2 className="text-3xl font-semibold text-white tracking-tight">{subtitle}</h2>
+              <h2 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">{subtitle}</h2>
             </div>
             {headerRight && (
-              <div className="mt-4 md:mt-0">
+              <div className="max-xl:min-w-0">
                 {headerRight}
               </div>
             )}

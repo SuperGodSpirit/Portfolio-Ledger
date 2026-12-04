@@ -44,7 +44,7 @@ export default function DatabaseMaintenance() {
         </p>
         
         <div className="bg-[#0a0d11] border border-ledger-line rounded-lg p-5">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between max-sm:flex-col max-sm:items-start max-xl:gap-3">
             <div>
               <h4 className="text-sm font-medium text-white mb-1">Clean Old Notifications</h4>
               <p className="text-xs text-ledger-text-secondary">
@@ -55,7 +55,7 @@ export default function DatabaseMaintenance() {
               variant="secondary" 
               onClick={handleCleanup}
               disabled={isCleaning}
-              className="whitespace-nowrap"
+              className="whitespace-nowrap max-xl:shrink-0"
             >
               {isCleaning ? "Running..." : "Run Cleanup"}
             </Button>

@@ -198,7 +198,7 @@ const ApplyPersonalIpoModal = ({
 
         {/* Multi-Demat Accounts Section */}
         <div className="rounded-xl border border-ledger-line bg-[#0e1318] p-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="mb-3 flex items-center justify-between max-xl:flex-wrap max-xl:gap-2">
             <div className="flex items-center gap-2">
               <Layers className="h-4 w-4 text-ledger-blue" />
               <span className="text-sm font-semibold text-white">
@@ -231,7 +231,7 @@ const ApplyPersonalIpoModal = ({
                   value={app.label}
                   onChange={(e) => handleLabelChange(idx, e.target.value)}
                   placeholder={`Demat #${idx + 1} Nickname`}
-                  className="flex-1 h-9 rounded border border-ledger-line bg-[#151a20] px-3 text-xs text-white outline-none focus:border-ledger-primary"
+                  className="max-xl:min-w-0 flex-1 h-9 rounded border border-ledger-line bg-[#151a20] px-3 text-xs text-white outline-none focus:border-ledger-primary"
                 />
                 {applications.length > 1 && (
                   <button
@@ -272,7 +272,7 @@ const ApplyPersonalIpoModal = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex justify-end gap-3 max-xl:flex-wrap pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

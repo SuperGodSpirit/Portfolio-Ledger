@@ -115,7 +115,7 @@ const PersonalIpoResultModal = ({
       <form onSubmit={handleSubmit} className="space-y-5 text-white">
         {/* Allotment Checklist */}
         <div className="rounded-xl border border-ledger-line bg-[#0e1318] p-4">
-          <div className="flex items-center justify-between mb-2">
+          <div className="mb-2 flex items-center justify-between max-xl:flex-wrap max-xl:gap-2">
             <span className="text-sm font-semibold text-white">Allotment Status by Demat ID</span>
             <span className="text-xs font-mono px-2 py-0.5 rounded bg-white/5 text-ledger-gray">
               {allottedCount} / {applications.length} Allotted
@@ -134,13 +134,13 @@ const PersonalIpoResultModal = ({
                     type="button"
                     aria-pressed={isAllotted}
                     onClick={() => toggleAllotment(idx)}
-                    className={`flex w-full items-center justify-between p-3 rounded-lg border cursor-pointer transition-all ${
+                    className={`flex w-full items-center justify-between max-xl:flex-wrap max-xl:gap-2 p-3 rounded-lg border cursor-pointer transition-all ${
                       isAllotted
                         ? "border-ledger-green/40 bg-ledger-green/10 text-white"
                         : "border-white/5 bg-[#141920] text-ledger-gray hover:border-white/10"
                     }`}
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 max-xl:min-w-0 max-xl:text-left">
                       {isAllotted ? (
                         <CheckCircle2 className="h-4 w-4 text-ledger-green shrink-0" />
                       ) : (
@@ -186,7 +186,7 @@ const PersonalIpoResultModal = ({
         {/* Listing Gain / Exit Price if Allotted */}
         {allottedCount > 0 ? (
           <div className="space-y-4 rounded-xl border border-ledger-line bg-[#0e1318] p-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between max-xl:flex-wrap max-xl:gap-2">
               <span className="text-sm font-semibold text-white flex items-center gap-1.5">
                 <TrendingUp className="h-4 w-4 text-ledger-green" />
                 Listing / Selling Outcome
@@ -271,7 +271,7 @@ const PersonalIpoResultModal = ({
           </div>
         )}
 
-        <div className="flex justify-end gap-3 pt-2">
+        <div className="flex justify-end gap-3 max-xl:flex-wrap pt-2">
           <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>
             Cancel
           </Button>

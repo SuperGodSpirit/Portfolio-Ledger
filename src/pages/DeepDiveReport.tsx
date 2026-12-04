@@ -83,15 +83,15 @@ export default function DeepDiveReport() {
   ];
 
   return (
-    <div className="min-h-screen bg-ledger-bg text-ledger-text font-sans pb-20 print:bg-white print:text-black">
+    <div className="min-h-screen bg-ledger-bg pb-20 font-sans text-ledger-text max-xl:[overflow-wrap:anywhere] print:bg-white print:text-black">
       {/* Header */}
       <header className="sticky top-0 z-50 bg-ledger-panel/90 backdrop-blur-md border-b border-ledger-line p-4 print:static print:bg-white print:border-b-2 print:border-gray-800">
-        <div className="max-w-5xl mx-auto flex items-center justify-between">
-          <div>
+        <div className="mx-auto flex max-w-5xl items-center justify-between max-xl:items-start max-xl:gap-3">
+          <div className="max-xl:min-w-0">
             <h1 className="text-xl sm:text-2xl font-bold text-white print:text-black">
               Deep Dive: {ipoName}
             </h1>
-            <div className="flex items-center gap-3 mt-1 text-xs text-ledger-muted print:text-gray-600">
+            <div className="mt-1 flex items-center gap-3 max-xl:flex-wrap max-xl:gap-y-1 text-xs text-ledger-muted print:text-gray-600">
               <span className="bg-ledger-primary/10 text-ledger-primary px-2 py-0.5 rounded border border-ledger-primary/20 print:border-none print:p-0">
                 Generated {new Date(metadata.generatedAt).toLocaleString()}
               </span>
@@ -100,7 +100,8 @@ export default function DeepDiveReport() {
           </div>
           <button 
             onClick={() => window.print()} 
-            className="flex items-center gap-2 px-4 py-2 bg-ledger-primary text-ledger-bg font-semibold rounded hover:bg-ledger-primary/90 transition-colors print:hidden"
+            aria-label="Download PDF"
+            className="flex items-center gap-2 max-xl:shrink-0 rounded bg-ledger-primary px-4 py-2 font-semibold text-ledger-bg transition-colors hover:bg-ledger-primary/90 print:hidden"
           >
             <Download className="h-4 w-4" />
             <span className="hidden sm:inline">Download PDF</span>

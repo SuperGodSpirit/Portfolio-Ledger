@@ -138,7 +138,7 @@ const AuditLogPage = ({ basePath }: AuditLogPageProps) => {
         </div>
       </div>
 
-      <div className="rounded-xl border border-white/5 bg-ledger-panel/80 overflow-hidden backdrop-blur-md">
+      <div className="overflow-hidden max-xl:overflow-x-auto rounded-xl border border-white/5 bg-ledger-panel/80 backdrop-blur-md">
         {filteredLogs.length === 0 ? (
           <div className="flex flex-col items-center justify-center p-12 opacity-80">
             <ShieldAlert className="h-12 w-12 text-ledger-gray mb-4" />
@@ -175,7 +175,7 @@ const AuditLogPage = ({ basePath }: AuditLogPageProps) => {
             <div className="md:hidden flex flex-col">
               {filteredLogs.map(log => (
                 <div key={log.id} className="border-b border-white/5 p-5 last:border-0 hover:bg-[#1a2128]/50 transition-colors">
-                  <div className="flex justify-between items-start mb-2">
+                  <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <span className="block font-medium text-white">{log.userName}</span>
                       <span className="font-mono text-xs text-ledger-gray">{formatDate(log.timestamp)}</span>

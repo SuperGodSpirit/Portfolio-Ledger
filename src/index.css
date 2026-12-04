@@ -16,7 +16,6 @@
 }
 
 body {
-  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   font-family: Outfit, ui-sans-serif, system-ui, sans-serif;
@@ -25,6 +24,15 @@ body {
 button,
 input {
   font: inherit;
+}
+
+@media (width < 1280px) {
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    max-width: 100%;
+  }
 }
 
 input[type=number]::-webkit-inner-spin-button, 

@@ -63,7 +63,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
         ) : loadError && notifications.length === 0 ? (
           <p className="p-8 text-center text-sm text-ledger-gray">Refresh the page to try again.</p>
         ) : notifications.length === 0 ? (
-          <div className="p-16 flex flex-col items-center justify-center text-ledger-text-secondary">
+          <div className="flex flex-col items-center justify-center p-16 text-ledger-text-secondary max-sm:p-8 max-xl:text-center">
             <div className="h-16 w-16 bg-[#0a0d11] rounded-full flex items-center justify-center border border-ledger-line mb-4">
               <Bell className="h-8 w-8 text-[#8793a3] opacity-50" />
             </div>
@@ -78,7 +78,7 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
               return (
                 <div 
                   key={notif.id} 
-                  className={`p-6 flex gap-6 hover:bg-white/[0.02] transition-colors ${
+                  className={`flex gap-3 p-4 transition-colors hover:bg-white/[0.02] sm:gap-6 sm:p-6 ${
                     unread ? 'bg-white/[0.01]' : ''
                   }`}
                 >
@@ -86,11 +86,11 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
                     {getIcon(notif.category)}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4 mb-1">
-                      <h4 className={`text-lg font-medium truncate ${unread ? 'text-white' : 'text-gray-300'}`}>
+                    <div className="mb-1 flex items-start justify-between gap-4 max-sm:flex-col max-sm:gap-1">
+                      <h4 className={`text-lg font-medium xl:truncate ${unread ? 'text-white' : 'text-gray-300'}`}>
                         {notif.title}
                       </h4>
-                      <span className="text-sm text-ledger-text-secondary whitespace-nowrap">
+                      <span className="text-sm text-ledger-text-secondary max-xl:shrink-0 xl:whitespace-nowrap">
                         {notif.sentAt ? formatDateTime(notif.sentAt.toDate()) : "Just now"}
                       </span>
                     </div>

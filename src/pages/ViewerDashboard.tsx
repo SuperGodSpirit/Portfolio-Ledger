@@ -24,7 +24,7 @@ const ViewerDashboard = () => {
   const showDropdown = hasGroupPortfolios && portfolios.length > 1 && activeTab === "groups";
 
   const headerRight = (
-    <div className="flex items-center gap-3">
+    <div className="flex items-center gap-3 max-xl:flex-wrap">
       {hasGroupPortfolios && (
         <div className="flex items-center rounded-lg border border-ledger-line bg-[#11171d] p-1">
           <button

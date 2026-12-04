@@ -26,8 +26,8 @@ const SessionTimeoutModal = ({ isOpen, onStayLoggedIn, onLogoutNow }: SessionTim
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-sm rounded border border-ledger-line bg-ledger-panel p-6 shadow-2xl">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm max-xl:p-4">
+      <div className="w-full max-w-sm max-xl:max-h-full max-xl:overflow-y-auto rounded border border-ledger-line bg-ledger-panel p-6 shadow-2xl">
         <h2 className="text-xl font-semibold text-white mb-2">Session Expiring</h2>
         <p className="mb-6 text-sm text-[#8793a3]">
           You have been inactive and will be signed out in <strong className="text-ledger-green">{countdown} seconds</strong>.
