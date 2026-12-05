@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { isActiveLedgerProfile, normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
+import { normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
 
 type UserDocumentData = {
   name?: unknown;
@@ -47,17 +47,16 @@ export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   return portfolios;
 };
 
-export type PersonalLedgerMember = Pick<LedgerUser, "uid" | "name"> & { role: "owner" | "viewer" };
+export type PersonalLedgerMember = Pick<LedgerUser, "uid" | "name"> & { role: "owner" | "manager" | "viewer" };
 
-export const getActivePersonalLedgerMembers = async (includeOwners: boolean): Promise<PersonalLedgerMember[]> => {
+export const getPersonalLedgerMembers = async (): Promise<PersonalLedgerMember[]> => {
   const snapshot = await getDocs(collection(db, "users"));
   return snapshot.docs.flatMap((profile) => {
     const data = profile.data();
     const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
     const role = normalizeUserRole(data.role);
-    return isActiveLedgerProfile(data) && (role === "viewer" || (includeOwners && role === "owner"))
-      ? [{ uid: profile.id, name, role } satisfies PersonalLedgerMember]
-      : [];
+    if (!role || role === "guest") return [];
+    return [{ uid: profile.id, name, role }];
   }).sort((a, b) => a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
 };
 

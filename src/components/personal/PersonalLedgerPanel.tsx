@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
-import { getActivePersonalLedgerMembers, type PersonalLedgerMember } from "../../services/userService";
+import { getPersonalLedgerMembers, type PersonalLedgerMember } from "../../services/userService";
 import PersonalLedgerSection from "./PersonalLedgerSection";
 
 export default function PersonalLedgerPanel() {
@@ -12,22 +12,24 @@ export default function PersonalLedgerPanel() {
   const [members, setMembers] = useState<PersonalLedgerMember[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const canManage = ledgerUser?.role === "owner" || ledgerUser?.role === "manager";
-  const includeOwners = ledgerUser?.role === "manager";
-  const selectableMembers = members?.filter((member) => includeOwners || member.role === "viewer");
-  const selectedId = canManage ? params.get("viewer") : null;
+  const role = ledgerUser?.role;
+  const canManage = ledgerUser?.status === "active" && (role === "owner" || role === "manager");
+  const requestedId = params.get("viewer");
+  const selectedId = canManage && requestedId !== ledgerUser.uid ? requestedId : null;
+  const selectableMembers = members?.filter((member) => member.uid !== ledgerUser?.uid);
   const selected = selectableMembers?.find((member) => member.uid === selectedId);
 
   useEffect(() => {
     if (!canManage) return;
     let current = true;
+    setMembers(null);
     setFailed(false);
-    void getActivePersonalLedgerMembers(includeOwners).then(
+    void getPersonalLedgerMembers().then(
       (data) => { if (current) setMembers(data); },
       () => { if (current) setFailed(true); },
     );
     return () => { current = false; };
-  }, [canManage, includeOwners, ledgerUser?.uid, retry]);
+  }, [canManage, ledgerUser?.uid, retry]);
 
   const chooseLedger = (uid: string) => {
     const next = new URLSearchParams(params);
@@ -48,7 +50,6 @@ export default function PersonalLedgerPanel() {
               {selectableMembers?.map((member, index) => (
                 <option key={member.uid} value={member.uid}>
                   {formatStealthName(member.name, index)}
-                  {member.role === "owner" ? " · Owner (view only)" : ""}
                   {!isStealthMode && selectableMembers.some((other) => other.uid !== member.uid && other.name === member.name)
                     ? ` · ${member.uid.slice(-6)}`
                     : ""}
@@ -66,7 +67,7 @@ export default function PersonalLedgerPanel() {
       )}
       {!selectedId || selected ? (
         <PersonalLedgerSection key={selected?.uid ?? ledgerUser?.uid}
-          targetUserId={selected?.uid} targetUserName={selected?.name} readOnly={selected?.role === "owner"} />
+          targetUserId={selected?.uid} targetUserName={selected?.name} />
       ) : selectableMembers && (
         <p role="status" className="text-sm text-ledger-amber">
           This personal ledger is unavailable.{" "}

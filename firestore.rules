@@ -27,11 +27,6 @@ service cloud.firestore {
       return isAuthenticated() && isActiveProfile(getUserData());
     }
 
-    function isActivePersonalLedgerMember(userId) {
-      let member = get(/databases/$(database)/documents/users/$(userId)).data;
-      return isActiveProfile(member) && member.get('role', '').lower() in ['viewer', 'owner'];
-    }
-
     // 4. Is the user an owner or manager?
     function isOwnerOrManager() {
       let role = getUserData().get('role', '');
@@ -144,14 +139,10 @@ service cloud.firestore {
     // PERSONAL IPOS COLLECTION
     // ==========================================
     match /personal_ipos/{ipoId} {
-      allow read: if isActiveUser() && (
-        isOwner() || resource.data.userId == request.auth.uid ||
-        (getUserData().get('role', '') == 'manager' && isActivePersonalLedgerMember(resource.data.userId))
-      );
+      allow read: if isActiveUser() && (isOwnerOrManager() || resource.data.userId == request.auth.uid);
 
-      // The authenticated save function validates inputs and calculates totals using the Admin SDK.
-      allow create, update: if false;
-      allow delete: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
+      // The authenticated save function validates writes and records changes in the audit log.
+      allow write: if false;
     }
 
     // ==========================================
