@@ -3,6 +3,7 @@ import { initializeApp, getApps, cert } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore, FieldValue } from "firebase-admin/firestore";
 import { DeepDiveGenerator, DEEP_DIVE_PROVIDER, DEEP_DIVE_MODEL, DEEP_DIVE_PROMPT_VERSION, generateMarketDataHash } from "../../lib/deepDiveGenerator";
+import { deepDiveMessages, describeDeepDiveError } from "../../src/utils/deepDiveErrors";
 import type { DeepDiveSourceSnapshot, IpoDeepDive } from "../../src/types/ipo-deep-dive";
 
 let isInitialized = false;
@@ -81,136 +82,97 @@ export const handler: Handler = async (event) => {
       return { statusCode: 400, body: "Invalid JSON body" };
     }
 
-    const { ipoId } = body;
-    if (!ipoId) {
-      console.error("Missing ipoId");
-      return { statusCode: 400, body: "Missing ipoId" };
+    const ipoId = body?.ipoId;
+    if (typeof ipoId !== "string" || !ipoId || ipoId.includes("/")) {
+      return { statusCode: 400, body: "Invalid IPO ID" };
     }
 
+    const [ipoDoc, outlookDoc] = await Promise.all([
+      db.collection("market_ipos").doc(ipoId).get(),
+      db.collection("ipoOutlooks").doc(ipoId).get(),
+    ]);
+    if (!ipoDoc.exists) return { statusCode: 404, body: "IPO not found" };
+
+    const ipoData = ipoDoc.data() as DeepDiveSourceSnapshot["marketIpo"];
     const deepDiveRef = db.collection("ipoDeepDives").doc(ipoId);
-    
-    // Check existing
-    const existingDoc = await deepDiveRef.get();
-    if (existingDoc.exists) {
-        const data = existingDoc.data();
-        if (data?.status === "generating") {
-            console.log(`Deep dive for ${ipoId} is already generating.`);
-            return { statusCode: 200, body: "Already generating" };
-        }
-    }
-
-    // Set to generating
-    await deepDiveRef.set({ status: "generating" }, { merge: true });
-
-    // 3. Fetch Data for Snapshot
-    const ipoDoc = await db.collection("market_ipos").doc(ipoId).get();
-    if (!ipoDoc.exists) {
-        await deepDiveRef.set({ status: "failed" }, { merge: true });
-        console.error("IPO not found");
-        return { statusCode: 404, body: "IPO not found" };
-    }
-    const ipoData = ipoDoc.data() as any;
-
-    const outlookDoc = await db.collection("ipoOutlooks").doc(ipoId).get();
-    const outlookData = outlookDoc.exists ? outlookDoc.data() as any : null;
-
-    // Simulate fetched scraped financials (this would typically come from your scraping logic)
-    // For now, we rely on market_ipos doc which might have them
-    const scrapedFinancials = {
-      peRatio: ipoData.peRatio,
-      ronw: ipoData.ronw,
-      debtToEquity: ipoData.debtToEquity,
-      revenue: ipoData.revenueGrowth?.toString(),
-      pat: ipoData.profitGrowth?.toString(),
-      gmp: ipoData.gmp
-    };
-
-    const sourceSnapshot: DeepDiveSourceSnapshot = {
-        marketIpo: ipoData,
-        aiOutlook: outlookData,
-        scrapedFinancials
-    };
-
-    const marketDataHash = generateMarketDataHash(sourceSnapshot);
-
-    // 4. Generate
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      console.error("GEMINI_API_KEY is not set.");
-      await deepDiveRef.set({ status: "failed" }, { merge: true });
-      return { statusCode: 500, body: "Config error" };
-    }
-
-    const generator = new DeepDiveGenerator(apiKey);
-    
-    let generatedReport;
-    let rawResponse = "";
-    let timeMs = 0;
+    const existingDoc = await db.runTransaction(async transaction => {
+      const current = await transaction.get(deepDiveRef);
+      if (current.data()?.status === "generating") return null;
+      transaction.set(deepDiveRef, { status: "generating", lastError: FieldValue.delete() }, { merge: true });
+      return current;
+    });
+    if (!existingDoc) return { statusCode: 200, body: "Already generating" };
 
     try {
-        const result = await generator.generateDeepDive(sourceSnapshot);
-        generatedReport = result.report;
-        rawResponse = result.rawResponse;
-        timeMs = result.timeMs;
-    } catch (error: any) {
-        console.error("Deep Dive Generation failed:", error);
-        await deepDiveRef.set({ status: "failed", lastError: error.message }, { merge: true });
-        
-        // Send Failure Notification
-        await db.collection("notifications").add({
-          targetType: "users",
-          targets: [callerUid],
-          title: "Deep Dive Failed",
-          body: `Your AI Deep Dive report for ${ipoData.name} could not be generated. You can retry from the IPO page.`,
-          category: "adminAlerts",
-          sentAt: FieldValue.serverTimestamp(),
-        }).catch(error => console.error("Failed to save Deep Dive notification", error));
+      const sourceSnapshot: DeepDiveSourceSnapshot = {
+        marketIpo: ipoData,
+        aiOutlook: (outlookDoc.data() as DeepDiveSourceSnapshot["aiOutlook"] | undefined) ?? null,
+        scrapedFinancials: Object.fromEntries(Object.entries({
+          peRatio: ipoData.peRatio,
+          ronw: ipoData.ronw,
+          debtToEquity: ipoData.debtToEquity,
+          revenue: ipoData.revenueGrowth?.toString(),
+          pat: ipoData.profitGrowth?.toString(),
+          gmp: ipoData.gmp,
+        }).filter(([, value]) => value !== undefined)),
+      };
 
-        return { statusCode: 500, body: "Generation failed" };
-    }
-
-    // 5. Save History if exists
-    if (existingDoc.exists) {
-        const existingData = existingDoc.data() as any;
-        if (existingData.status === "completed") {
-            await db.collection("ipoDeepDiveHistory").add(existingData);
-        }
-    }
-
-    // 6. Save Latest
-    const deepDiveRecord: IpoDeepDive = {
+      const apiKey = process.env.GEMINI_API_KEY?.trim();
+      if (!apiKey) throw new Error(deepDiveMessages.configuration);
+      const { report, rawResponse, timeMs, searchGrounding } = await new DeepDiveGenerator(apiKey).generateDeepDive(sourceSnapshot);
+      const deepDiveRecord: IpoDeepDive = {
         ipoId,
         status: "completed",
         metadata: {
-            generatedAt: Date.now(),
-            generationTimeMs: timeMs,
-            generatorVersion: 1,
-            promptVersion: DEEP_DIVE_PROMPT_VERSION,
-            provider: DEEP_DIVE_PROVIDER,
-            model: DEEP_DIVE_MODEL,
-            marketDataHash,
-            generatedByUid: callerUid,
-            generatedByName: callerName
+          generatedAt: Date.now(),
+          generationTimeMs: timeMs,
+          generatorVersion: 1,
+          promptVersion: DEEP_DIVE_PROMPT_VERSION,
+          provider: DEEP_DIVE_PROVIDER,
+          model: DEEP_DIVE_MODEL,
+          searchGrounding,
+          marketDataHash: generateMarketDataHash(sourceSnapshot),
+          generatedByUid: callerUid,
+          generatedByName: callerName,
         },
         sourceSnapshot,
-        rawResponse, // In production you might omit this
-        report: generatedReport
-    };
+        rawResponse,
+        report,
+      };
 
-    await deepDiveRef.set(deepDiveRecord);
+      const previous = existingDoc.data();
+      const batch = db.batch();
+      if (previous?.report && previous.metadata) {
+        const { lastError, ...reportToArchive } = previous;
+        batch.set(db.collection("ipoDeepDiveHistory").doc(), { ...reportToArchive, status: "completed" });
+      }
+      batch.set(deepDiveRef, deepDiveRecord);
+      await batch.commit();
 
-    // 7. Send Notification
-    await db.collection("notifications").add({
-      targetType: "users",
-      targets: [callerUid],
-      title: "Deep Dive Ready",
-      body: `Your AI Deep Dive report for ${ipoData.name} is ready.`,
-      category: "adminAlerts",
-      link: `/ipo/${ipoId}/deep-dive`,
-      sentAt: FieldValue.serverTimestamp(),
-    }).catch(error => console.error("Failed to save Deep Dive notification", error));
-
-    return { statusCode: 200, body: "Completed" };
+      await db.collection("notifications").add({
+        targetType: "users",
+        targets: [callerUid],
+        title: "Deep Dive Ready",
+        body: "Your AI Deep Dive report for " + ipoData.name + " is ready.",
+        category: "adminAlerts",
+        link: "/ipo/" + ipoId + "/deep-dive",
+        sentAt: FieldValue.serverTimestamp(),
+      }).catch(error => console.error("Failed to save Deep Dive notification", error));
+      return { statusCode: 200, body: "Completed" };
+    } catch (error) {
+      const message = describeDeepDiveError(error instanceof Error ? error.message : undefined);
+      console.error("Deep Dive Generation failed:", message);
+      await deepDiveRef.set({ status: "failed", lastError: message }, { merge: true });
+      await db.collection("notifications").add({
+        targetType: "users",
+        targets: [callerUid],
+        title: "Deep Dive Failed",
+        body: "Your AI Deep Dive report for " + ipoData.name + " could not be generated. " + message,
+        category: "adminAlerts",
+        sentAt: FieldValue.serverTimestamp(),
+      }).catch(error => console.error("Failed to save Deep Dive notification", error));
+      return { statusCode: 500, body: "Generation failed" };
+    }
 
   } catch (error) {
     console.error("Deep Dive Background Function Error:", error);

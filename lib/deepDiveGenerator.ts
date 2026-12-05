@@ -1,67 +1,88 @@
-import crypto from 'crypto';
+import crypto from "node:crypto";
+import { deepDiveMessages } from "../src/utils/deepDiveErrors";
 import type { DeepDiveSourceSnapshot, IpoDeepDiveReport } from '../src/types/ipo-deep-dive';
 
 export const DEEP_DIVE_PROVIDER = "Google";
-export const DEEP_DIVE_MODEL = "gemini-2.5-flash";
-export const DEEP_DIVE_PROMPT_VERSION = "2.0.0";
+export const DEEP_DIVE_MODEL = "gemini-3.5-flash-lite";
+export const DEEP_DIVE_PROMPT_VERSION = "2.1.0";
 
 const SYSTEM_PROMPT = `You are an elite financial analyst creating a highly structured Deep Dive Research Report for an upcoming IPO.
 
-Data Precedence & Grounding Rules:
-Priority 1: Use the PaisaFolio snapshot data provided in the prompt.
-Priority 2: Use the Stored AI Outlook context provided.
-Priority 3: Use the Google Search tool whenever required to obtain missing or outdated factual information (e.g., missing RHP details, financial metrics, recent news, grey market premiums). Base factual claims on grounded search results when available.
-Priority 4: If information cannot be found via search, mention it as "Unavailable" or use reasoned inference. Do NOT fabricate unavailable information. Do NOT fail the entire report because one metric couldn't be found; gracefully continue.
+Use the PaisaFolio snapshot as the primary source. Treat prior AI outlooks as context and estimates, not independent factual evidence.
+Label missing facts "Unavailable". Do not invent financial metrics, business details, comparable companies, or news.
 
 Rules:
-1. Return a structured JSON matching this exact schema:
-{
-  "executiveSummary": string,
-  "businessOverview": string,
-  "industryOverview": string,
-  "revenueAnalysis": string,
-  "profitability": string,
-  "debt": string,
-  "valuation": string,
-  "objectsOfIssue": string,
-  "promoterBackground": string,
-  "competitiveAdvantages": string,
-  "swot": {
-    "strengths": string[],
-    "weaknesses": string[],
-    "opportunities": string[],
-    "threats": string[]
-  },
-  "riskMatrixText": string,
-  "greyMarketDiscussion": string,
-  "subscriptionAnalysis": string,
-  "comparableCompanies": string,
-  "investmentThesis": string,
-  "shortTermView": string,
-  "longTermView": string,
-  "finalVerdict": "Favorable" | "Balanced" | "Cautious" | "Uncertain",
-  "overallRisk": "Low" | "Moderate" | "Elevated" | "High",
-  "confidenceScore": number,
-  "charts": {
-    "riskRadar": {
-      "Financial": number,
-      "Operational": number,
-      "Competition": number,
-      "Regulatory": number,
-      "Execution": number
-    },
-    "valuationBreakdown": {},
-    "financialHealth": {},
-    "profitabilityTrend": {},
-    "strengthsVsWeaknesses": {}
-  }
-}
+1. Follow the supplied JSON schema and complete every section. Write professionally and objectively. Use "Unavailable" for information that cannot be found.
+2. Do not give explicit buy or sell advice.
+3. The confidence score reflects completeness and consistency of public information, not a prediction of performance.
+4. Use risk scores from 0 (no risk) to 100 (extreme risk).`;
 
-2. finalVerdict MUST be exactly one of: "Favorable", "Balanced", "Cautious", "Uncertain". Do NOT give explicit buy/sell advice.
-3. overallRisk MUST be exactly one of: "Low", "Moderate", "Elevated", "High".
-4. confidenceScore (0-100) reflects the completeness and consistency of available public information, NOT a prediction of investment performance.
-5. In charts.riskRadar, provide a risk score (0-100) where 100 means extreme risk and 0 means no risk.
-6. Write professionally and objectively.`;
+const reportSections = [
+  "executiveSummary", "businessOverview", "industryOverview", "revenueAnalysis", "profitability",
+  "debt", "valuation", "objectsOfIssue", "promoterBackground", "competitiveAdvantages",
+  "riskMatrixText", "greyMarketDiscussion", "subscriptionAnalysis", "comparableCompanies",
+  "investmentThesis", "shortTermView", "longTermView",
+];
+const swotSections = ["strengths", "weaknesses", "opportunities", "threats"];
+const risks = ["Financial", "Operational", "Competition", "Regulatory", "Execution"];
+const verdicts = ["Favorable", "Balanced", "Cautious", "Uncertain"];
+const levels = ["Low", "Moderate", "Elevated", "High"];
+const score = { type: "number", minimum: 0, maximum: 100 };
+const propertiesFor = (keys: string[], value: object) =>
+  Object.fromEntries(keys.map(key => [key, value]));
+const reportSchema = {
+  type: "object",
+  required: [...reportSections, "swot", "finalVerdict", "overallRisk", "confidenceScore", "charts"],
+  properties: {
+    ...propertiesFor(reportSections, { type: "string" }),
+    swot: {
+      type: "object",
+      required: swotSections,
+      properties: propertiesFor(swotSections, { type: "array", items: { type: "string" } }),
+    },
+    finalVerdict: { type: "string", enum: verdicts },
+    overallRisk: { type: "string", enum: levels },
+    confidenceScore: score,
+    charts: {
+      type: "object",
+      required: ["riskRadar"],
+      properties: {
+        riskRadar: { type: "object", required: risks, properties: propertiesFor(risks, score) },
+      },
+    },
+  },
+};
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+const isScore = (value: unknown) => typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100;
+const isText = (value: unknown) => typeof value === "string" && Boolean(value.trim());
+const isTextList = (value: unknown) => Array.isArray(value) && value.every(isText);
+
+function parseReport(raw: string): IpoDeepDiveReport {
+  const text = raw.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, "$1");
+  let report: Record<string, unknown>;
+  try {
+    report = asRecord(JSON.parse(text));
+  } catch {
+    throw new Error(deepDiveMessages.incomplete);
+  }
+  const swot = asRecord(report.swot);
+  const charts = asRecord(report.charts);
+  const radar = asRecord(charts.riskRadar);
+  if (!reportSections.every(section => isText(report[section])) ||
+      !swotSections.every(section => isTextList(swot[section])) ||
+      !risks.every(risk => isScore(radar[risk])) ||
+      typeof report.finalVerdict !== "string" || !verdicts.includes(report.finalVerdict) ||
+      typeof report.overallRisk !== "string" || !levels.includes(report.overallRisk) ||
+      !isScore(report.confidenceScore)) {
+    throw new Error(deepDiveMessages.incomplete);
+  }
+  return {
+    ...report,
+    charts: { valuationBreakdown: {}, financialHealth: {}, profitabilityTrend: {}, strengthsVsWeaknesses: {}, ...charts },
+  } as unknown as IpoDeepDiveReport;
+}
 
 // Deterministic JSON stringify
 function stableStringify(obj: any): string {
@@ -105,86 +126,87 @@ function categorizeDomain(url: string): 'Official Documents' | 'Stock Exchanges'
 export class DeepDiveGenerator {
   private apiKey: string;
   private baseUrl: string;
+  private searchGrounding: boolean;
 
-  constructor(apiKey: string) {
+  constructor(apiKey: string, searchGrounding = process.env.DEEP_DIVE_GOOGLE_SEARCH === "true") {
+    this.searchGrounding = searchGrounding;
     this.apiKey = apiKey;
     // Base URL shouldn't include /openai anymore, it should be the direct Gemini models endpoint
     this.baseUrl = (process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/models").replace('/openai', '/models');
   }
 
-  async generateDeepDive(snapshot: DeepDiveSourceSnapshot): Promise<{ report: IpoDeepDiveReport, rawResponse: string, timeMs: number }> {
+  async generateDeepDive(snapshot: DeepDiveSourceSnapshot): Promise<{ report: IpoDeepDiveReport, rawResponse: string, timeMs: number, searchGrounding: boolean }> {
     const startTime = Date.now();
+    const outlook = snapshot.aiOutlook?.status === "completed" ? snapshot.aiOutlook : null;
+    const { marketIpo, scrapedFinancials } = snapshot;
+    const ronw = scrapedFinancials?.ronw ?? marketIpo.ronw;
     
     const promptText = `
 IPO Name: ${snapshot.marketIpo.name}
 Price Band: ${snapshot.marketIpo.priceBand}
 GMP: ${snapshot.marketIpo.gmp || snapshot.scrapedFinancials?.gmp || 'Unknown'}
 Lot Size: ${snapshot.marketIpo.lotSize || 'Unknown'}
+Application window: ${marketIpo.openDate ?? 'Unknown'} to ${marketIpo.closeDate ?? 'Unknown'}
+Listing date: ${marketIpo.listingDate ?? 'Unknown'}
 Min Investment: ${snapshot.marketIpo.minInvestment || 'Unknown'}
-Issue Size: ${snapshot.marketIpo.issueSize ? snapshot.marketIpo.issueSize + ' Crores' : 'Unknown'}
+Issue Size: ${snapshot.marketIpo.issueSize != null ? snapshot.marketIpo.issueSize + ' Crores' : 'Unknown'}
 
 Financial Metrics (Scraped/RHP):
-PE Ratio: ${snapshot.scrapedFinancials?.peRatio || snapshot.marketIpo.peRatio || 'Unknown'}
-RoNW: ${snapshot.scrapedFinancials?.ronw || snapshot.marketIpo.ronw || 'Unknown'}%
-Debt to Equity: ${snapshot.scrapedFinancials?.debtToEquity || snapshot.marketIpo.debtToEquity || 'Unknown'}
-Revenue: ${snapshot.scrapedFinancials?.revenue || 'Unknown'}
-PAT (Profit After Tax): ${snapshot.scrapedFinancials?.pat || 'Unknown'}
+PE Ratio: ${scrapedFinancials?.peRatio ?? marketIpo.peRatio ?? 'Unknown'}
+RoNW: ${ronw == null ? 'Unknown' : ronw + '%'}
+Debt to Equity: ${scrapedFinancials?.debtToEquity ?? marketIpo.debtToEquity ?? 'Unknown'}
+Revenue growth: ${snapshot.scrapedFinancials?.revenue || 'Unknown'}
+Profit after tax growth: ${snapshot.scrapedFinancials?.pat || 'Unknown'}
 
 AI Outlook Summary Context (if any):
-${snapshot.aiOutlook ? `Bear Case: ${snapshot.aiOutlook.bearCase.min}% to ${snapshot.aiOutlook.bearCase.max}%
-Base Case: ${snapshot.aiOutlook.baseCase.min}% to ${snapshot.aiOutlook.baseCase.max}%
-Bull Case: ${snapshot.aiOutlook.bullCase.min}% to ${snapshot.aiOutlook.bullCase.max}%` : 'No outlook data available'}
+${outlook?.bearCase && outlook.baseCase && outlook.bullCase ? `Bear Case: ${outlook.bearCase.min}% to ${outlook.bearCase.max}%
+Base Case: ${outlook.baseCase.min}% to ${outlook.baseCase.max}%
+Bull Case: ${outlook.bullCase.min}% to ${outlook.bullCase.max}%
+Stored AI rationale: ${outlook.rationale ?? 'Unavailable'}` : 'No completed outlook available'}
 `;
 
     const payload = {
       systemInstruction: {
-        parts: [{ text: SYSTEM_PROMPT }]
+        parts: [{ text: SYSTEM_PROMPT + (this.searchGrounding
+          ? "\nUse Google Search for missing or outdated facts and base new factual claims on the search results."
+          : "\nUse only the supplied snapshot and stored outlook. Live search is disabled. Mark facts not supported by the supplied data as Unavailable.") }]
       },
       contents: [
         { role: "user", parts: [{ text: promptText }] }
       ],
-      tools: [{ googleSearch: {} }],
+      ...(this.searchGrounding ? { tools: [{ googleSearch: {} }] } : {}),
       generationConfig: {
-        temperature: 0.2
+        responseMimeType: "application/json",
+        responseJsonSchema: reportSchema
       }
     };
 
-    const url = `${this.baseUrl}/${DEEP_DIVE_MODEL}:generateContent?key=${this.apiKey}`;
-
+    const url = this.baseUrl + "/" + DEEP_DIVE_MODEL + ":generateContent";
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    });
+      headers: { "Content-Type": "application/json", "x-goog-api-key": this.apiKey },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(90_000),
+    }).catch(() => { throw new Error(deepDiveMessages.unavailable); });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Gemini API Error: ${response.status} - ${errorText}`);
+      console.warn("Gemini Deep Dive HTTP failure", response.status, DEEP_DIVE_MODEL);
+      if (response.status === 429) throw new Error(deepDiveMessages.quota);
+      if (response.status >= 500) throw new Error(deepDiveMessages.unavailable);
+      throw new Error(deepDiveMessages.configuration);
     }
 
-    const data = await response.json();
+    const data = await response.json().catch(() => { throw new Error(deepDiveMessages.incomplete); });
     const timeMs = Date.now() - startTime;
-    
     const candidate = data.candidates?.[0];
-    if (!candidate) {
-      throw new Error("No candidates returned from Gemini API");
+    if (!candidate || (candidate.finishReason && candidate.finishReason !== "STOP")) {
+      throw new Error(deepDiveMessages.incomplete);
     }
 
-    let rawResponse = candidate.content?.parts?.[0]?.text || "{}";
-    
-    // Clean up potential markdown formatting if model wraps it in ```json
-    if (rawResponse.startsWith('```json')) {
-      rawResponse = rawResponse.replace(/^```json\n/, '').replace(/\n```$/, '');
-    } else if (rawResponse.startsWith('```')) {
-      rawResponse = rawResponse.replace(/^```\n/, '').replace(/\n```$/, '');
-    }
-
-    let report: IpoDeepDiveReport;
-    try {
-      report = JSON.parse(rawResponse);
-    } catch (e) {
-      throw new Error("Failed to parse Deep Dive report as JSON.");
-    }
+    const parts: { text?: string; thought?: boolean }[] = candidate.content?.parts ?? [];
+    const rawResponse = parts.filter(part => !part.thought && typeof part.text === "string")
+      .map(part => part.text).join("");
+    const report = parseReport(rawResponse);
 
     // Extract grounding metadata for dataSources
     const dataSources = [];
@@ -206,6 +228,6 @@ Bull Case: ${snapshot.aiOutlook.bullCase.min}% to ${snapshot.aiOutlook.bullCase.
 
     report.dataSources = dataSources;
 
-    return { report, rawResponse, timeMs };
+    return { report, rawResponse, timeMs, searchGrounding: this.searchGrounding };
   }
 }

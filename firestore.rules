@@ -95,6 +95,13 @@ service cloud.firestore {
          ]))
       ));
       allow delete: if isActiveUser() && isOwner();
+
+      match /notificationReads/{notificationId} {
+        allow read: if isActiveUser() && request.auth.uid == userId;
+        allow create, update: if isActiveUser() && request.auth.uid == userId &&
+          request.resource.data.keys().hasOnly(['sentAt']) &&
+          request.resource.data.sentAt is timestamp;
+      }
     }
 
     // ==========================================

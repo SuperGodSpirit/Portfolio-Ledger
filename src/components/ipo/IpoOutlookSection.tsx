@@ -1,3 +1,4 @@
+import { describeDeepDiveError } from "../../utils/deepDiveErrors";
 import { useState, useEffect } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../../config/firebase";
@@ -345,13 +346,13 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
             </p>
           </div>
           
-          <div className="flex-shrink-0">
+          <div className="min-w-0 shrink-0">
             {deepDive?.status === 'generating' ? (
               <button disabled className="text-xs flex items-center gap-1.5 px-4 py-2 bg-ledger-primary/10 text-ledger-primary rounded border border-ledger-primary/20">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Generating Report...
               </button>
-            ) : deepDive?.status === 'completed' ? (
+            ) : deepDive?.report && deepDive.metadata ? (
               <div className="flex items-center gap-2">
                 <a 
                   href={`/ipo/${ipo.id}/deep-dive`}
@@ -381,13 +382,13 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
                   <Cpu className="h-4 w-4" />
                   Generate Deep Dive Report
                 </button>
-                {deepDive?.status === 'failed' && (
-                  <p className="text-xs text-red-500 flex items-start gap-1 mt-1 break-words whitespace-pre-wrap max-w-sm text-right">
-                    <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
-                    <span>Generation failed: {deepDive.lastError || 'Unknown error'}</span>
-                  </p>
-                )}
               </div>
+            )}
+            {deepDive?.status === "failed" && (
+              <p role="status" className="mt-2 flex max-w-sm items-start gap-1 text-left text-xs text-red-500">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                <span>{describeDeepDiveError(deepDive.lastError)}</span>
+              </p>
             )}
           </div>
         </div>

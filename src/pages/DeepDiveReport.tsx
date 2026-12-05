@@ -64,7 +64,7 @@ export default function DeepDiveReport() {
     );
   }
 
-  if (error || !reportDoc || reportDoc.status !== 'completed' || !reportDoc.report) {
+  if (error || !reportDoc?.report?.charts?.riskRadar || !reportDoc.report.swot || !reportDoc.metadata || !reportDoc.sourceSnapshot) {
     return (
       <div className="min-h-screen bg-ledger-bg flex items-center justify-center flex-col gap-4 max-sm:px-4 max-sm:text-center">
         <ShieldAlert className="h-12 w-12 text-red-500" />
@@ -104,7 +104,7 @@ export default function DeepDiveReport() {
               <span className="bg-ledger-primary/10 text-ledger-primary px-2 py-0.5 rounded border border-ledger-primary/20 print:border-none print:p-0">
                 Generated {new Date(metadata.generatedAt).toLocaleString()}
               </span>
-              <span>Latest Market Snapshot</span>
+              <span>{metadata.searchGrounding === false ? "Stored PaisaFolio data · no live search" : "Market snapshot"}</span>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3 max-sm:contents print:hidden">
@@ -130,7 +130,7 @@ export default function DeepDiveReport() {
         <div className="bg-ledger-panel border border-ledger-primary/30 p-3 rounded flex items-start gap-3 text-sm text-ledger-muted mb-6 print:hidden">
           <AlertTriangle className="h-5 w-5 text-yellow-500 shrink-0 mt-0.5" />
           <p>
-            <strong className="text-white">Disclaimer:</strong> This report reflects publicly available information as of the generation date shown below. It is not automatically updated unless regenerated. Always verify critical facts such as RHP data and grey market premiums before making investment decisions.
+            <strong className="text-white">Disclaimer:</strong> This report uses the data available when it was generated. Regenerate it to refresh the analysis. Always verify critical facts such as RHP data and grey market premiums before making investment decisions.
           </p>
         </div>
 

@@ -10,7 +10,7 @@ interface NotificationsPageProps {
 }
 
 export default function NotificationsPage({ basePath }: NotificationsPageProps) {
-  const { notifications, unreadCount, markAllAsRead, isUnread, isLoading, loadError, readError } = useInAppNotifications();
+  const { notifications, unreadCount, markAsRead, markAllAsRead, isUnread, isLoading, loadError, readError } = useInAppNotifications();
 
   const getIcon = (category: NotificationCategory) => {
     switch (category) {
@@ -99,15 +99,25 @@ export default function NotificationsPage({ basePath }: NotificationsPageProps) 
                     <p className={`text-sm leading-relaxed ${unread ? 'text-gray-300' : 'text-ledger-text-secondary'}`}>
                       {notif.body}
                     </p>
-                    {notif.link && (
-                      <Link to={notif.link} className="mt-2 inline-block text-sm text-ledger-blue hover:underline">
-                        View report
-                      </Link>
-                    )}
-                    {unread && (
-                      <span className="inline-block mt-3 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-ledger-primary/20 text-ledger-primary border border-ledger-primary/30">
-                        New
-                      </span>
+                    {(notif.link || unread) && (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {notif.link && (
+                          <Link to={notif.link} className="text-sm text-ledger-blue hover:underline">
+                            View report
+                          </Link>
+                        )}
+                        {unread && (
+                          <>
+                            <span className="rounded border border-ledger-primary/30 bg-ledger-primary/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ledger-primary">
+                              New
+                            </span>
+                            <Button type="button" variant="secondary" onClick={() => void markAsRead(notif)}
+                              aria-label={`Mark as read: ${notif.title}`}>
+                              Mark as read
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

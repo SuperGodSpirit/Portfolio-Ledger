@@ -20,7 +20,8 @@ interface IpoDeepDiveMetadata {
   generatorVersion: number;
   promptVersion: string; // e.g., "1.0.0"
   provider: string; // "Google"
-  model: string; // "gemini-2.5-flash"
+  model: string;
+  searchGrounding?: boolean;
   marketDataHash: string; // SHA-256 of stableStringify(snapshot)
   generatedByUid: string;
   generatedByName: string;
