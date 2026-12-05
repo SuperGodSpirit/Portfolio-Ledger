@@ -938,7 +938,7 @@ const DashboardShell = ({
               <Link to={`${basePath}/personal?viewer=${encodeURIComponent(selectedMember.userId)}`}
                 onClick={() => setSelectedMember(null)}
                 className="mb-4 inline-flex text-sm text-ledger-blue underline">
-                Manage viewer ledger
+                Manage personal ledger
               </Link>
             )}
             <PersonalLedgerSection

@@ -5,8 +5,9 @@ import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
 import {
   getPersonalIposForUser,
-  deletePersonalIpo,
   exportPersonalRealizedGains,
+  getPersonalIpoVersion,
+  savePersonalIpo,
 } from "../../services/personalIpoService";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
 import { getDematApplications, getPersonalIpoAllottedShares, getPersonalIpoPendingAmount, getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
@@ -41,10 +42,12 @@ const PersonalLedgerSection = ({
   const [selectedIpoForResult, setSelectedIpoForResult] = useState<PersonalIpoRecord | null>(null);
   const [selectedIpoForEdit, setSelectedIpoForEdit] = useState<PersonalIpoRecord | null>(null);
   const [isExporting, setIsExporting] = useState(false);
-  const canModify = Boolean(ledgerUser && !readOnly && !loadFailed &&
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const canModify = Boolean(ledgerUser?.status === "active" && !readOnly && !loadFailed &&
     (isSelf || (targetUserId && (ledgerUser.role === "owner" || ledgerUser.role === "manager"))));
   const recordFor = !isSelf && targetUserId
-    ? { uid: targetUserId, name: formatStealthName(targetUserName || "Viewer") }
+    ? { uid: targetUserId, name: formatStealthName(targetUserName || "Account holder") }
     : undefined;
 
   const fetchPersonalIpos = async () => {
@@ -134,7 +137,7 @@ const PersonalLedgerSection = ({
     if (!ledgerUser) return;
     try {
       setIsExporting(true);
-      await exportPersonalRealizedGains(ledgerUser, ipos);
+      await exportPersonalRealizedGains({ name: isSelf ? ledgerUser.name : targetUserName || "Account holder" }, ipos);
     } catch (e) {
       console.error("Failed to export realized gains", e);
     } finally {
@@ -143,11 +146,19 @@ const PersonalLedgerSection = ({
   };
 
   const handleDelete = async (ipo: PersonalIpoRecord) => {
-    if (!ledgerUser || ipo.userId !== ledgerUser.uid) return;
-    if (window.confirm(`Are you sure you want to delete "${ipo.ipoName}"?`)) {
-      await deletePersonalIpo(ipo.id, ledgerUser, ipo.ipoName);
+    if (!canModify || deletingId || ipo.userId !== activeUserId) return;
+    if (!window.confirm(`Are you sure you want to delete "${ipo.ipoName}"?`)) return;
+    setDeletingId(ipo.id);
+    setDeleteError(null);
+    try {
+      await savePersonalIpo({ operation: "delete", id: ipo.id, version: getPersonalIpoVersion(ipo.updatedAt) });
       setIpos((prev) => prev.filter((i) => i.id !== ipo.id));
       onDataChange?.();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Couldn’t delete this IPO. Try again.");
+      void fetchPersonalIpos();
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -253,7 +264,7 @@ const PersonalLedgerSection = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2.5 max-xl:flex-wrap">
-          {ipos.some(isRealizedPersonalIpo) && isSelf && (
+          {ipos.some(isRealizedPersonalIpo) && (isSelf || canModify) && (
             <Button
               type="button"
               variant="secondary"
@@ -278,6 +289,8 @@ const PersonalLedgerSection = ({
           )}
         </div>
       </div>
+
+      {deleteError && <p role="alert" className="text-sm text-ledger-amber">{deleteError}</p>}
 
       {/* Applications Table / Cards */}
       {isLoading ? (
@@ -417,17 +430,16 @@ const PersonalLedgerSection = ({
                           >
                             <Edit3 className="h-4 w-4" />
                           </button>
-                          {isSelf && (
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(ipo)}
-                              className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-ledger-red max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
-                              title="Delete Record"
-                              aria-label={`Delete ${ipo.ipoName}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(ipo)}
+                            disabled={deletingId !== null}
+                            className="rounded p-1.5 text-ledger-gray transition hover:bg-white/5 hover:text-ledger-red disabled:opacity-50 max-xl:flex max-xl:h-11 max-xl:w-11 max-xl:items-center max-xl:justify-center"
+                            title="Delete Record"
+                            aria-label={`Delete ${ipo.ipoName}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
                         </div>
                       </td>
                     )}

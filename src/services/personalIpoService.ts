@@ -1,7 +1,5 @@
 import {
   collection,
-  deleteDoc,
-  doc,
   getDocs,
   query,
   where,
@@ -10,7 +8,7 @@ import {
 import { auth, db } from "../config/firebase";
 import type { PersonalIpoRecord, PersonalIpoSaveRequest, PersonalIpoVersion } from "../types/personal-ipo";
 import type { LedgerUser } from "../types/user";
-import { createAuditLog, invalidateAuditLogCache } from "./auditService";
+import { invalidateAuditLogCache } from "./auditService";
 import { getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../utils/personalIpoCalculations";
 
 const mapPersonalIpoDocument = (docId: string, data: any): PersonalIpoRecord => ({
@@ -61,24 +59,6 @@ export const savePersonalIpo = async (request: PersonalIpoSaveRequest): Promise<
   invalidateAuditLogCache(user.uid);
 };
 
-export const deletePersonalIpo = async (
-  id: string,
-  user: LedgerUser,
-  ipoName: string
-): Promise<void> => {
-  const docRef = doc(db, "personal_ipos", id);
-  await deleteDoc(docRef);
-
-  await createAuditLog({
-    eventType: "personal_ipo" as any,
-    entityType: "personal_ipo",
-    entityId: id,
-    userUid: user.uid,
-    userName: user.name,
-    description: `Deleted personal IPO application: ${ipoName}`,
-  });
-};
-
 export const getPersonalIposForUser = async (userId: string): Promise<PersonalIpoRecord[]> => {
   const q = query(
     collection(db, "personal_ipos"),
@@ -109,7 +89,7 @@ export const getAllPersonalIposForOwner = async (): Promise<PersonalIpoRecord[]>
 };
 
 export const exportPersonalRealizedGains = async (
-  user: LedgerUser,
+  user: Pick<LedgerUser, "name">,
   ipos: PersonalIpoRecord[]
 ): Promise<void> => {
   const [{ default: ExcelJS }, { default: saveAs }] = await Promise.all([

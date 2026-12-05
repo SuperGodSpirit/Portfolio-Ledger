@@ -27,9 +27,8 @@ service cloud.firestore {
       return isAuthenticated() && isActiveProfile(getUserData());
     }
 
-    function isActiveViewer(userId) {
-      let viewer = get(/databases/$(database)/documents/users/$(userId)).data;
-      return isActiveProfile(viewer) && viewer.get('role', '').lower() == 'viewer';
+    function canManagePersonalLedgers() {
+      return getUserData().get('role', '').lower() in ['owner', 'manager'];
     }
 
     // 4. Is the user an owner or manager?
@@ -54,7 +53,7 @@ service cloud.firestore {
     // USERS COLLECTION
     // ==========================================
     match /users/{userId} {
-      allow read: if isAuthenticated() && (request.auth.uid == userId || (isActiveUser() && isOwnerOrManager()));
+      allow read: if isAuthenticated() && (request.auth.uid == userId || (isActiveUser() && canManagePersonalLedgers()));
       allow create: if isAuthenticated() 
         && request.auth.uid == userId 
         && request.resource.data.role == 'viewer'
@@ -138,11 +137,10 @@ service cloud.firestore {
     // ==========================================
     match /personal_ipos/{ipoId} {
       allow read: if isActiveUser() && (
-        isOwner() || resource.data.userId == request.auth.uid ||
-        (getUserData().get('role', '') == 'manager' && isActiveViewer(resource.data.userId))
+        canManagePersonalLedgers() || resource.data.userId == request.auth.uid
       );
 
-      // The authenticated save function validates inputs and calculates totals using the Admin SDK.
+      // The authenticated save function validates writes, including staff deletions.
       allow create, update: if false;
       allow delete: if isActiveUser() && (isOwner() || resource.data.userId == request.auth.uid);
     }

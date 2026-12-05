@@ -28,6 +28,14 @@ test("accepts a viewer ID only when creating an application", () => {
     operation: "create", id: "record", viewerId: "users/active-viewer", application,
   }), /Invalid.*ID/);
 });
+
+test("deletion requires a record version and derives the account from the saved record", () => {
+  const deletion = { operation: "delete", id: "record", version: { seconds: 10, nanoseconds: 1 } };
+  assert.deepEqual(parsePersonalIpoWrite(deletion), deletion);
+  assert.deepEqual(parsePersonalIpoWrite({ ...deletion, version: null }), { ...deletion, version: null });
+  assert.throws(() => parsePersonalIpoWrite({ operation: "delete", id: "record" }), /Invalid/);
+  assert.throws(() => parsePersonalIpoWrite({ ...deletion, viewerId: "another-account" }), /unsupported fields/);
+});
 const previous: PersonalIpoRecord = {
   ...preparePersonalApplication(readPersonalApplication(application)),
   id: "canopy", userId: "applicant", userName: "Applicant", createdAt: null, updatedAt: null,

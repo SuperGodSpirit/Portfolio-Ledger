@@ -1,6 +1,6 @@
 import { collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { isActiveLedgerProfile, normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
+import { normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
 
 type UserDocumentData = {
   name?: unknown;
@@ -47,12 +47,12 @@ export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   return portfolios;
 };
 
-export const getActivePersonalLedgerViewers = async (): Promise<Pick<LedgerUser, "uid" | "name">[]> => {
+export const getPersonalLedgerAccounts = async (): Promise<Pick<LedgerUser, "uid" | "name">[]> => {
   const snapshot = await getDocs(collection(db, "users"));
   return snapshot.docs.flatMap((profile) => {
     const data = profile.data();
     const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
-    return normalizeUserRole(data.role) === "viewer" && isActiveLedgerProfile(data)
+    return normalizeUserRole(data.role)
       ? [{ uid: profile.id, name }]
       : [];
   }).sort((a, b) => a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));

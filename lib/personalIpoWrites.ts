@@ -89,7 +89,8 @@ const unique = <T extends { id: string }>(items: T[], label: string) => {
 type ParsedRequest =
   | { operation: "create"; id: string; viewerId?: string; application: unknown }
   | { operation: "application"; id: string; version: PersonalIpoVersion; application: unknown }
-  | { operation: "results"; id: string; version: PersonalIpoVersion; results: unknown };
+  | { operation: "results"; id: string; version: PersonalIpoVersion; results: unknown }
+  | { operation: "delete"; id: string; version: PersonalIpoVersion };
 
 export function parsePersonalIpoWrite(body: unknown): ParsedRequest {
   const { operation } = object(body, ["operation", "id", "application", "results", "version", "viewerId"]);
@@ -101,11 +102,11 @@ export function parsePersonalIpoWrite(body: unknown): ParsedRequest {
     };
   }
 
-  if (operation !== "application" && operation !== "results") {
+  if (operation !== "application" && operation !== "results" && operation !== "delete") {
     throw new PersonalIpoWriteError("Unknown personal IPO update.");
   }
 
-  const data = object(body, ["operation", "id", "version", operation === "application" ? "application" : "results"]);
+  const data = object(body, operation === "delete" ? ["operation", "id", "version"] : ["operation", "id", "version", operation]);
   let version: PersonalIpoVersion = null;
   if (data.version !== null) {
     const stamp = object(data.version, ["seconds", "nanoseconds"]);
@@ -114,6 +115,7 @@ export function parsePersonalIpoWrite(body: unknown): ParsedRequest {
     version = { seconds: integer(stamp.seconds, 0, "record version"), nanoseconds };
   }
   const recordId = id(data.id);
+  if (operation === "delete") return { operation, id: recordId, version };
   return operation === "application" ? { operation, id: recordId, version, application: data.application } :
     { operation, id: recordId, version, results: data.results };
 }
