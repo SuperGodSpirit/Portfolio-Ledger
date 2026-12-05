@@ -323,7 +323,7 @@ const DashboardShell = ({
   return (
     <div className="flex flex-col gap-6 lg:flex-row">
       <section className="flex flex-1 flex-col gap-6">
-        {/* OWNER PERSPECTIVE & STEALTH CONTROLS */}
+        {/* Owner dashboard controls */}
         {isOwner && (
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0e1318] p-2 rounded-xl border border-ledger-line">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -364,16 +364,17 @@ const DashboardShell = ({
 
             <button
               type="button"
+              aria-pressed={isStealthMode}
               onClick={toggleStealthMode}
               className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition ${
                 isStealthMode
                   ? "border-amber-500/40 bg-amber-500/10 text-ledger-amber"
                   : "border-white/10 bg-white/5 text-ledger-gray hover:text-white hover:border-white/20"
               }`}
-              title="Toggle Screen-Sharing / Privacy Mode"
             >
-              {isStealthMode ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-              <span>Stealth Mode: {isStealthMode ? "ON" : "OFF"}</span>
+              {isStealthMode ? <EyeOff className="h-3.5 w-3.5" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+              <span>Privacy mode</span>
+              <span aria-hidden="true">{isStealthMode ? "On" : "Off"}</span>
             </button>
           </div>
         )}
