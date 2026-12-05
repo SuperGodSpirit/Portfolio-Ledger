@@ -5,6 +5,8 @@
 [build.environment]
   # Firebase web API keys are intentionally public identifiers.
   SECRETS_SCAN_OMIT_PATHS = "public/firebase-messaging-sw.js"
+  # The public Firebase project ID also appears in the browser configuration.
+  SECRETS_SCAN_OMIT_KEYS = "FIREBASE_PROJECT_ID"
 
 [functions]
   directory = "netlify/functions"
