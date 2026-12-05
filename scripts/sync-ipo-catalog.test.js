@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildCatalog } = require("./sync-ipo-catalog");
+const { buildCatalog, main } = require("./sync-ipo-catalog");
 
 const row = {
   name: "Test Industries Limited", slug: "test-industries", open_date: "2025-12-30",
@@ -40,4 +40,27 @@ test("excludes out-of-range issues and omits unknown or ambiguous market data", 
 test("keeps archive IDs containing punctuation", () => {
   const id = "test-&-co.-(india)";
   assert.equal(buildCatalog({ ipos: [{ ...row, slug: id }] }, [], "2026-12-04")[0].id, id);
+});
+
+test("keeps the saved catalog when the archive refuses the request", async (t) => {
+  const warning = t.mock.method(console, "warn", () => {});
+  const getDatabase = () => ({
+    doc(path) {
+      assert.equal(path, "market_ipos_meta/ipo-catalog-2026");
+      return { get: async () => ({ get: () => [row] }) };
+    },
+  });
+
+  await main({ dryRun: false, fetchArchive: async () => new Response(null, { status: 403 }), getDatabase });
+
+  assert.equal(warning.mock.callCount(), 1);
+  assert.match(warning.mock.calls[0].arguments[0], /Keeping 1 saved IPOs/);
+});
+
+test("reports archive access failure when a saved catalog is unavailable", async () => {
+  const getDatabase = () => ({ doc: () => ({ get: async () => ({ get: () => undefined }) }) });
+  await assert.rejects(
+    main({ dryRun: false, fetchArchive: async () => new Response(null, { status: 403 }), getDatabase }),
+    /IPO archive returned HTTP 403/,
+  );
 });

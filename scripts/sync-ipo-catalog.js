@@ -1,5 +1,6 @@
 const source = "https://theipolist.in/data/ipos.json";
 const { createHash } = require("node:crypto");
+const catalogDocument = "market_ipos_meta/ipo-catalog-2026";
 const startDate = "2026-01-01";
 const indiaDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -71,15 +72,26 @@ function catalogDatabase() {
   return getFirestore(initializeApp({ credential: cert(credentials) }));
 }
 
-async function main() {
-  const dryRun = process.argv.includes("--dry-run");
-  const response = await fetch(source, { signal: AbortSignal.timeout(30_000) });
+async function main({
+  dryRun = process.argv.includes("--dry-run"),
+  fetchArchive = fetch,
+  getDatabase = catalogDatabase,
+} = {}) {
+  const response = await fetchArchive(source, { signal: AbortSignal.timeout(30_000) });
+  if (response.status === 403 && !dryRun) {
+    const previous = await getDatabase().doc(catalogDocument).get();
+    const rows = previous.get("rows");
+    if (Array.isArray(rows) && rows.length > 0) {
+      console.warn(`::warning title=IPO catalog refresh skipped::The archive returned HTTP 403. Keeping ${rows.length} saved IPOs.`);
+      return;
+    }
+  }
   if (!response.ok) throw new Error(`IPO archive returned HTTP ${response.status}.`);
   const feed = await response.json();
   let db;
   let marketRows = [];
   if (!dryRun) {
-    db = catalogDatabase();
+    db = getDatabase();
     const snapshot = await db.collection("market_ipos").select("name", "gmp").get();
     marketRows = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
   }
@@ -88,7 +100,7 @@ async function main() {
   const bytes = Buffer.byteLength(serialized);
   if (!rows.length || bytes > 750_000) throw new Error("The IPO catalog is empty or too large for a single Firestore document.");
   if (db) {
-    const ref = db.doc("market_ipos_meta/ipo-catalog-2026");
+    const ref = db.doc(catalogDocument);
     const contentHash = createHash("sha256").update(serialized).digest("hex");
     await db.runTransaction(async (transaction) => {
       const previous = await transaction.get(ref);
@@ -105,4 +117,4 @@ if (require.main === module) main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });
-module.exports = { buildCatalog };
+module.exports = { buildCatalog, main };

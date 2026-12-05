@@ -47,13 +47,16 @@ export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   return portfolios;
 };
 
-export const getActivePersonalLedgerViewers = async (): Promise<Pick<LedgerUser, "uid" | "name">[]> => {
+export type PersonalLedgerMember = Pick<LedgerUser, "uid" | "name"> & { role: "owner" | "viewer" };
+
+export const getActivePersonalLedgerMembers = async (includeOwners: boolean): Promise<PersonalLedgerMember[]> => {
   const snapshot = await getDocs(collection(db, "users"));
   return snapshot.docs.flatMap((profile) => {
     const data = profile.data();
     const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
-    return normalizeUserRole(data.role) === "viewer" && isActiveLedgerProfile(data)
-      ? [{ uid: profile.id, name }]
+    const role = normalizeUserRole(data.role);
+    return isActiveLedgerProfile(data) && (role === "viewer" || (includeOwners && role === "owner"))
+      ? [{ uid: profile.id, name, role } satisfies PersonalLedgerMember]
       : [];
   }).sort((a, b) => a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
 };

@@ -29,7 +29,7 @@ const PersonalLedgerSection = ({
   onDataChange,
 }: PersonalLedgerSectionProps) => {
   const { ledgerUser } = useAuth();
-  const { formatStealthMoney, formatStealthName } = useStealth();
+  const { isStealthMode, formatStealthMoney, formatStealthName } = useStealth();
   const activeUserId = targetUserId || ledgerUser?.uid;
   const isSelf = activeUserId === ledgerUser?.uid;
 
@@ -165,7 +165,7 @@ const PersonalLedgerSection = ({
               {isSelf ? "My Personal Profit" : `${formatStealthName(targetUserName || "User")}'s Personal Profit`}
             </span>
             <div className={`mt-2 font-mono text-3xl sm:text-4xl font-bold tracking-tight ${getPLColorClass(metrics.totalProfit)}`}>
-              {metrics.totalProfit === 0 ? "₹0" : (
+              {isStealthMode || metrics.totalProfit === 0 ? formatStealthMoney("₹0") : (
                 <CountUp
                   start={0}
                   end={metrics.totalProfit}

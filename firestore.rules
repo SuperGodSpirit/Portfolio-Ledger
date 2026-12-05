@@ -27,9 +27,9 @@ service cloud.firestore {
       return isAuthenticated() && isActiveProfile(getUserData());
     }
 
-    function isActiveViewer(userId) {
-      let viewer = get(/databases/$(database)/documents/users/$(userId)).data;
-      return isActiveProfile(viewer) && viewer.get('role', '').lower() == 'viewer';
+    function isActivePersonalLedgerMember(userId) {
+      let member = get(/databases/$(database)/documents/users/$(userId)).data;
+      return isActiveProfile(member) && member.get('role', '').lower() in ['viewer', 'owner'];
     }
 
     // 4. Is the user an owner or manager?
@@ -146,7 +146,7 @@ service cloud.firestore {
     match /personal_ipos/{ipoId} {
       allow read: if isActiveUser() && (
         isOwner() || resource.data.userId == request.auth.uid ||
-        (getUserData().get('role', '') == 'manager' && isActiveViewer(resource.data.userId))
+        (getUserData().get('role', '') == 'manager' && isActivePersonalLedgerMember(resource.data.userId))
       );
 
       // The authenticated save function validates inputs and calculates totals using the Admin SDK.
