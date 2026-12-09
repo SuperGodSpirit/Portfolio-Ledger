@@ -18,6 +18,8 @@ import { Link } from "react-router-dom";
 import { getTrueIpoStatus } from "../../utils/ipoUtils";
 import { getIpos, filterIposForUser } from "../../services/ipoService";
 import { getAllPersonalIpos } from "../../services/personalIpoService";
+import { getInvestorShareTotals } from "../../services/investorService";
+import type { InvestorShareTotal } from "../../types/investor";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
 import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
@@ -51,7 +53,8 @@ const DashboardShell = ({
   const { ledgerUser } = useAuth();
   const { isStealthMode, formatStealthMoney, formatStealthName } = useStealth();
   const [ipos, setIpos] = useState<IpoRecord[]>([]);
-  const [personalIpos, setPersonalIpos] = useState<PersonalIpoRecord[]>([]);
+  const [personalIpos, setPersonalIpos] = useState<PersonalIpoRecord[] | null>(null);
+  const [investorShareTotals, setInvestorShareTotals] = useState<InvestorShareTotal[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   // Perspective for Owner: combined (default) | groups | solo
@@ -66,6 +69,7 @@ const DashboardShell = ({
   const isOwner = ledgerUser?.role === "owner";
   const canViewPersonalDirectory = ledgerUser?.status === "active" &&
     (isOwner || ledgerUser.role === "manager");
+  const directoryProfitAvailable = personalIpos !== null && investorShareTotals !== null;
 
   const refreshPersonalIpos = async () => {
     if (!canViewPersonalDirectory) return;
@@ -78,18 +82,24 @@ const DashboardShell = ({
   };
 
   useEffect(() => {
+    let current = true;
     const fetchDashboardData = async () => {
       try {
         if (!ledgerUser) return;
-        const [allIpos, pIpos] = await Promise.all([
+        const [allIpos, pIpos, shareTotals] = await Promise.all([
           getIpos(ledgerUser),
           canViewPersonalDirectory
             ? getAllPersonalIpos().catch((err) => {
                 console.error("Failed to fetch personal IPOs", err);
-                return [] as PersonalIpoRecord[];
+                return null;
               })
             : Promise.resolve([]),
+          canViewPersonalDirectory ? getInvestorShareTotals().catch((err) => {
+            console.error("Failed to fetch investor share totals", err);
+            return null;
+          }) : Promise.resolve(null),
         ]);
+        if (!current) return;
 
         let filtered = filterIposForUser(allIpos, ledgerUser);
         if (portfolioIdFilter && portfolioIdFilter !== "all") {
@@ -97,14 +107,16 @@ const DashboardShell = ({
         }
         setIpos(filtered);
         setPersonalIpos(pIpos);
+        setInvestorShareTotals(shareTotals);
       } catch (error) {
         console.error("Failed to fetch dashboard data", error);
       } finally {
-        setIsLoading(false);
+        if (current) setIsLoading(false);
       }
     };
 
     void fetchDashboardData();
+    return () => { current = false; };
   }, [readOnly, ledgerUser, portfolioIdFilter, canViewPersonalDirectory]);
 
   const metrics = useMemo(() => {
@@ -278,7 +290,7 @@ const DashboardShell = ({
       }
     > = {};
 
-    personalIpos.forEach((p) => {
+    (personalIpos ?? []).forEach((p) => {
       allUsersPersonalProfit += p.netProfit || 0;
       if (p.userId === ledgerUser?.uid) {
         ownerSoloProfit += p.netProfit || 0;
@@ -301,6 +313,12 @@ const DashboardShell = ({
       userMap[p.userId].profit += p.netProfit || 0;
     });
 
+    for (const share of investorShareTotals ?? []) {
+      const member = userMap[share.userId] ??= {
+        userId: share.userId, userName: share.userName, count: 0, demats: 0, allottedDemats: 0, profit: 0,
+      };
+      member.profit += share.amount / 100;
+    }
     const memberSoloDirectory = Object.values(userMap).sort((a, b) => b.profit - a.profit);
 
     return {
@@ -311,15 +329,15 @@ const DashboardShell = ({
       ownerTotalTakeHome: ownerSoloProfit + metrics.userShareTotal,
       memberSoloDirectory,
     };
-  }, [personalIpos, ledgerUser, metrics.totalProfitLoss, metrics.userShareTotal]);
+  }, [personalIpos, investorShareTotals, ledgerUser, metrics.totalProfitLoss, metrics.userShareTotal]);
 
-  const formatPL = (amount: number) => {
+  const formatPL = (amount: number, maximumFractionDigits = 0) => {
     const isPositive = amount > 0;
     const isNegative = amount < 0;
     const formatted = Math.abs(amount).toLocaleString("en-IN", {
       style: "currency",
       currency: "INR",
-      maximumFractionDigits: 0,
+      maximumFractionDigits,
     });
 
     const str = isPositive ? `+${formatted}` : isNegative ? `-${formatted}` : formatted;
@@ -712,6 +730,9 @@ const DashboardShell = ({
               </span>
             </div>
 
+            {!isLoading && !directoryProfitAvailable && (
+              <p className="mb-3 text-sm text-ledger-amber" role="status">Couldn’t load all profit entries. Refresh to see full profit totals.</p>
+            )}
             {isLoading ? (
               <div className="animate-pulse flex flex-col gap-3">
                 <div className="h-8 w-full bg-white/5 rounded"></div>
@@ -719,7 +740,7 @@ const DashboardShell = ({
               </div>
             ) : ownerPersonalMetrics.memberSoloDirectory.length === 0 ? (
               <p className="text-sm font-medium text-ledger-gray py-4 text-center">
-                No members have recorded personal IPO applications yet.
+                No personal IPO applications or investor shares to show.
               </p>
             ) : (
               <div className="phone-member-directory-table overflow-x-auto">
@@ -764,10 +785,11 @@ const DashboardShell = ({
                           <td
                             role="cell"
                             className={`phone-member-profit py-3 px-3 font-mono font-semibold max-xl:whitespace-nowrap ${getPLColorClass(
-                              m.profit
+                              directoryProfitAvailable ? m.profit : 0
                             )}`}
                           >
-                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">Personal profit</span>{formatPL(m.profit)}
+                            <span aria-hidden="true" className="phone-member-field hidden max-sm:block">Personal profit</span>
+                            {directoryProfitAvailable ? formatPL(m.profit, 2) : "—"}
                           </td>
                           <td role="cell" className="phone-member-inspect py-3 px-3 text-right">
                             <Button

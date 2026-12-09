@@ -19,6 +19,8 @@ export type InvestorShare = {
   date: string;
 };
 
+export type InvestorShareTotal = { userId: string; userName: string; amount: number };
+
 export type InvestorIpo = {
   id: string;
   name: string;

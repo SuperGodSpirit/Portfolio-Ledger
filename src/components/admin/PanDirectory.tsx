@@ -17,6 +17,8 @@ export default function PanDirectory() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
+  const [showPan, setShowPan] = useState(false);
+  const [copyStatus, setCopyStatus] = useState("");
   const [editor, setEditor] = useState<Editor>();
   const [revision, setRevision] = useState(0);
 
@@ -35,6 +37,8 @@ export default function PanDirectory() {
     setOpening(true);
     setError("");
     setFormError("");
+    setShowPan(false);
+    setCopyStatus("");
     try {
       const details = await getPanDetails(id);
       setEditor({ id, edit: true, details });
@@ -46,7 +50,17 @@ export default function PanDirectory() {
   };
 
   const update = (field: keyof PanDetails, value: string) => {
+    if (field === "pan") setCopyStatus("");
     setEditor(current => current && { ...current, details: { ...current.details, [field]: value } });
+  };
+  const copyPan = async () => {
+    if (!editor?.edit || !/^[A-Z]{5}\d{4}[A-Z]$/.test(editor.details.pan)) return;
+    try {
+      await navigator.clipboard.writeText(editor.details.pan);
+      setCopyStatus("PAN copied.");
+    } catch {
+      setCopyStatus("Clipboard unavailable. Show the PAN to copy it manually.");
+    }
   };
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -100,9 +114,20 @@ export default function PanDirectory() {
               <input className={inputClass} required maxLength={80} value={editor.details.alias} onChange={e => update("alias", e.target.value)} />
             </label>
             <label className="block text-sm">PAN number
-              <input className={`${inputClass} font-mono`} required maxLength={10} autoComplete="off" autoCapitalize="characters"
+              <input className={`${inputClass} font-mono`} type={editor.edit && !showPan ? "password" : "text"}
+                required maxLength={10} autoComplete="off" autoCapitalize="characters"
                 spellCheck={false} value={editor.details.pan} onChange={e => update("pan", e.target.value.toUpperCase())} />
             </label>
+            {editor.edit && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" variant="secondary" onClick={() => setShowPan(visible => !visible)}>
+                  {showPan ? "Hide PAN" : "Show PAN"}
+                </Button>
+                <Button type="button" variant="secondary" onClick={() => void copyPan()}
+                  disabled={!/^[A-Z]{5}\d{4}[A-Z]$/.test(editor.details.pan)}>Copy PAN</Button>
+                <span role="status" className="text-sm text-ledger-gray">{copyStatus}</span>
+              </div>
+            )}
             <label className="block text-sm">Email (optional)
               <input className={inputClass} type="email" maxLength={254} value={editor.details.email} onChange={e => update("email", e.target.value)} />
             </label>

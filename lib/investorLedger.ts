@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Firestore } from "firebase-admin/firestore";
 import { isActiveLedgerProfile, normalizeUserRole } from "../src/types/user";
-import type { Investor, InvestorIpo, InvestorMember, InvestorPassbookEntry, InvestorShare } from "../src/types/investor";
+import type { Investor, InvestorIpo, InvestorMember, InvestorPassbookEntry, InvestorShare, InvestorShareTotal } from "../src/types/investor";
 import { allocateInvestorShares, investorDay, maxInvestorAmount } from "../src/utils/investorMoney";
 
 export class InvestorError extends Error {
@@ -64,6 +64,23 @@ export async function readInvestorLedger(db: Firestore, uid: string, action?: st
   const actor = member(uid, (await profiles.doc(`users/${uid}`).get()).data());
   if (!actor) throw new InvestorError("Active accounts only.", 403);
   const staff = isStaff(actor);
+  if (action === "shareTotals") {
+    if (!staff) throw new InvestorError("Only owners and managers can view member share totals.", 403);
+    const shares = await db.collection("investor_shares").select("userUid", "amount").get();
+    const totals = new Map<string, number>();
+    for (const share of shares.docs) {
+      const { userUid, amount } = share.data() as { userUid: string; amount: number };
+      totals.set(userUid, (totals.get(userUid) ?? 0) + amount);
+    }
+    if (!totals.size) return { totals: [] };
+    const users = await profiles.getAll(
+      ...Array.from(totals.keys(), uid => profiles.collection("users").doc(uid)),
+      { fieldMask: ["name"] },
+    );
+    return { totals: users.map(user => ({
+      userId: user.id, userName: String(user.get("name") || "Member"), amount: totals.get(user.id)!,
+    } satisfies InvestorShareTotal)) };
+  }
   if (action === "shares") {
     const targetUid = recordId ? id(recordId) : uid;
     if (targetUid !== uid && !staff) throw notFound();

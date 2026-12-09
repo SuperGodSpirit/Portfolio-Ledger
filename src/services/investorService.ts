@@ -1,5 +1,5 @@
 import { auth } from "../config/firebase";
-import type { Investor, InvestorCommand, InvestorDetail, InvestorShare } from "../types/investor";
+import type { Investor, InvestorCommand, InvestorDetail, InvestorShare, InvestorShareTotal } from "../types/investor";
 
 async function request<T>(query: URLSearchParams, command?: InvestorCommand & { commandId: string }): Promise<T> {
   const token = await auth.currentUser?.getIdToken();
@@ -23,6 +23,9 @@ export const getInvestorLedger = (id: string) =>
 
 export const getInvestorShares = (id: string) =>
   request<{ shares: InvestorShare[] }>(new URLSearchParams({ id, action: "shares" })).then(data => data.shares);
+
+export const getInvestorShareTotals = () =>
+  request<{ totals: InvestorShareTotal[] }>(new URLSearchParams({ action: "shareTotals" })).then(data => data.totals);
 
 export const saveInvestorCommand = (command: InvestorCommand, commandId: string) =>
   request<{ id: string }>(new URLSearchParams(), { ...command, commandId });
