@@ -1,4 +1,4 @@
-import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings, Eye, EyeOff, Users } from "lucide-react";
+import { LogOut, WalletCards, LayoutDashboard, BarChart3, History, ArrowRightLeft, Shield, Menu, PieChart, Download, Settings, Eye, EyeOff, Users, BookOpen } from "lucide-react";
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -11,6 +11,7 @@ import SessionTimeoutModal from "../components/ui/SessionTimeoutModal";
 import NotificationBell from "../components/dashboard/NotificationBell";
 import { usePhoneLayout } from "../hooks/usePhoneLayout";
 import PhoneNavigation, { PhoneHeader } from "../components/phone/PhoneNavigation";
+import { listInvestorLedgers } from "../services/investorService";
 
 type DashboardLayoutProps = {
   title: string;
@@ -39,6 +40,18 @@ const DashboardLayout = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
   const isPhone = usePhoneLayout();
+  const viewerUid = ledgerUser?.role === "viewer" ? ledgerUser.uid : undefined;
+  const [investorAccessUid, setInvestorAccessUid] = useState<string>();
+
+  useEffect(() => {
+    if (!viewerUid) return;
+    let current = true;
+    void listInvestorLedgers().then(
+      investors => { if (current) setInvestorAccessUid(investors.length ? viewerUid : undefined); },
+      () => { if (current) setInvestorAccessUid(undefined); },
+    );
+    return () => { current = false; };
+  }, [viewerUid]);
 
   useEffect(() => {
     setIsMenuOpen(false);
@@ -75,9 +88,12 @@ const DashboardLayout = ({
   }
 
   if (ledgerUser?.role === "owner" || ledgerUser?.role === "manager") {
+    navLinks.splice(3, 0, { name: "Investor", to: `${basePath}/investors`, icon: BookOpen });
     navLinks.push({ name: "Audit", to: `${basePath}/audit`, icon: Shield });
     navLinks.push({ name: "Admin Center", to: `${basePath}/admin`, icon: PieChart });
     navLinks.push({ name: "Reports & Export", to: `${basePath}/reports`, icon: Download });
+  } else if (viewerUid && investorAccessUid === viewerUid) {
+    navLinks.splice(2, 0, { name: "My Investments", to: `${basePath}/investors`, icon: BookOpen });
   }
 
   return (

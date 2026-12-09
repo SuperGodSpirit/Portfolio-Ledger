@@ -31,6 +31,7 @@ const NotificationsPage = React.lazy(() => import("./pages/NotificationsPage"));
 const DeepDiveReport = React.lazy(() => import("./pages/DeepDiveReport"));
 const PhoneHome = React.lazy(() => import("./pages/PhoneHome"));
 const PersonalLedgerPage = React.lazy(() => import("./pages/PersonalLedgerPage"));
+const InvestorPage = React.lazy(() => import("./pages/InvestorPage"));
 
 const RoleHome = ({ desktop: Desktop }: { desktop: React.ComponentType }) => {
   const isPhone = usePhoneLayout();
@@ -75,6 +76,7 @@ const App = () => {
         <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
           <Route path="/owner" element={<RoleHome desktop={OwnerDashboard} />} />
           <Route path="/owner/personal" element={<PersonalLedgerPage />} />
+          <Route path="/owner/investors" element={<InvestorPage />} />
           <Route path="/owner/groups" element={<OwnerDashboard />} />
           <Route path="/owner/market" element={<MarketIposPage basePath="/owner" canApply={true} />} />
           <Route path="/owner/ipos" element={<IpoHistoryPage basePath="/owner" />} />
@@ -93,6 +95,7 @@ const App = () => {
         <Route element={<ProtectedRoute allowedRoles={["manager"]} />}>
           <Route path="/manager" element={<RoleHome desktop={ManagerDashboard} />} />
           <Route path="/manager/personal" element={<PersonalLedgerPage />} />
+          <Route path="/manager/investors" element={<InvestorPage />} />
           <Route path="/manager/groups" element={<ManagerDashboard />} />
           <Route path="/manager/market" element={<MarketIposPage basePath="/manager" canApply={true} />} />
           <Route path="/manager/ipos" element={<IpoHistoryPage basePath="/manager" />} />
@@ -111,6 +114,7 @@ const App = () => {
         <Route element={<ProtectedRoute allowedRoles={["viewer"]} />}>
           <Route path="/viewer" element={<RoleHome desktop={ViewerDashboard} />} />
           <Route path="/viewer/personal" element={<PersonalLedgerPage />} />
+          <Route path="/viewer/investors" element={<InvestorPage />} />
           <Route path="/viewer/groups" element={<ViewerDashboard initialTab="groups" />} />
           <Route path="/viewer/market" element={<MarketIposPage basePath="/viewer" canApply={false} />} />
           <Route path="/viewer/ipos" element={<IpoHistoryPage basePath="/viewer" />} />

@@ -10,6 +10,8 @@ import {
   savePersonalIpo,
 } from "../../services/personalIpoService";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
+import type { InvestorShare } from "../../types/investor";
+import { getInvestorShares } from "../../services/investorService";
 import { getDematApplications, getPersonalIpoAllottedShares, getPersonalIpoPendingAmount, getPersonalIpoSales, isRealizedPersonalIpo, summarizePersonalIpoSales } from "../../utils/personalIpoCalculations";
 import Button from "../ui/Button";
 import Spinner from "../ui/Spinner";
@@ -35,6 +37,8 @@ const PersonalLedgerSection = ({
   const isSelf = activeUserId === ledgerUser?.uid;
 
   const [ipos, setIpos] = useState<PersonalIpoRecord[]>([]);
+  const [investorShares, setInvestorShares] = useState<InvestorShare[]>([]);
+  const [investorSharesFailed, setInvestorSharesFailed] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -42,6 +46,7 @@ const PersonalLedgerSection = ({
   const [selectedIpoForResult, setSelectedIpoForResult] = useState<PersonalIpoRecord | null>(null);
   const [selectedIpoForEdit, setSelectedIpoForEdit] = useState<PersonalIpoRecord | null>(null);
   const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const canModify = Boolean(ledgerUser?.status === "active" && !readOnly && !loadFailed &&
@@ -70,8 +75,20 @@ const PersonalLedgerSection = ({
     void fetchPersonalIpos();
   }, [activeUserId]);
 
+  useEffect(() => {
+    setInvestorShares([]);
+    setInvestorSharesFailed(false);
+    if (!activeUserId) return;
+    let current = true;
+    void getInvestorShares(activeUserId).then(
+      shares => { if (current) setInvestorShares(shares); },
+      () => { if (current) setInvestorSharesFailed(true); },
+    );
+    return () => { current = false; };
+  }, [activeUserId]);
+
   const metrics = useMemo(() => {
-    let totalProfit = 0;
+    let totalProfit = investorShares.reduce((total, share) => total + share.amount, 0) / 100;
     let totalBlocked = 0;
     let totalApplications = 0;
     let totalAllottedDemats = 0;
@@ -108,7 +125,7 @@ const PersonalLedgerSection = ({
       activeCount,
       closedCount,
     };
-  }, [ipos]);
+  }, [ipos, investorShares]);
 
   const filteredIpos = useMemo(() => {
     if (filterStatus === "all") return ipos;
@@ -134,12 +151,20 @@ const PersonalLedgerSection = ({
   };
 
   const handleExportTax = async () => {
-    if (!ledgerUser) return;
+    if (!ledgerUser || !activeUserId || isExporting || (!isSelf && !canModify)) return;
+    setExportError("");
     try {
       setIsExporting(true);
-      await exportPersonalRealizedGains({ name: isSelf ? ledgerUser.name : targetUserName || "Account holder" }, ipos);
+      const [currentIpos, currentShares] = await Promise.all([
+        getPersonalIposForUser(activeUserId),
+        getInvestorShares(activeUserId),
+      ]);
+      await exportPersonalRealizedGains(
+        { name: isSelf ? ledgerUser.name : targetUserName || "Account holder" }, currentIpos, currentShares,
+      );
     } catch (e) {
       console.error("Failed to export realized gains", e);
+      setExportError("Couldn’t load all entries for the report. Try exporting again.");
     } finally {
       setIsExporting(false);
     }
@@ -188,7 +213,7 @@ const PersonalLedgerSection = ({
             </div>
           </div>
           <span className="mt-4 text-[11px] text-ledger-gray">
-            Realized gains after selling charges
+            Realized IPO gains and investor shares
           </span>
         </div>
 
@@ -235,6 +260,22 @@ const PersonalLedgerSection = ({
         </div>
       </div>
 
+      {(investorShares.length > 0 || investorSharesFailed) && (
+        <section className="space-y-2 rounded-xl border border-ledger-line bg-ledger-panel p-4">
+          <h3 className="font-semibold text-white">Investor profit and loss shares</h3>
+          {investorSharesFailed && <p className="text-sm text-ledger-gray" role="status">Couldn’t load investor shares.</p>}
+          {investorShares.map((share, index) => (
+            <div key={share.id} className="flex flex-wrap justify-between gap-2 border-t border-ledger-line py-2 text-sm">
+              <div>
+                <p className="text-white">From investor {formatStealthName(share.investorName, index)}</p>
+                <p className="text-ledger-gray">{share.ipoName} · {new Date(share.date).toLocaleDateString("en-IN")}</p>
+              </div>
+              <span className={getPLColorClass(share.amount)}>{formatPL(share.amount / 100)}</span>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* Action Bar & Filters */}
       <div className="phone-personal-filters flex flex-wrap items-start justify-between gap-4 border-b border-ledger-line pb-4 xl:flex-nowrap xl:items-center">
         {/* Status Filter Tabs */}
@@ -264,7 +305,7 @@ const PersonalLedgerSection = ({
 
         {/* Right Actions */}
         <div className="flex items-center gap-2.5 max-xl:flex-wrap">
-          {ipos.some(isRealizedPersonalIpo) && (isSelf || canModify) && (
+          {(ipos.some(isRealizedPersonalIpo) || investorShares.length > 0) && (isSelf || canModify) && (
             <Button
               type="button"
               variant="secondary"
@@ -290,6 +331,7 @@ const PersonalLedgerSection = ({
         </div>
       </div>
 
+      {exportError && <p role="alert" className="text-sm text-ledger-amber">{exportError}</p>}
       {deleteError && <p role="alert" className="text-sm text-ledger-amber">{deleteError}</p>}
 
       {/* Applications Table / Cards */}

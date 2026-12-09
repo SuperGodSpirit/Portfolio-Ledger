@@ -90,7 +90,8 @@ export const getAllPersonalIpos = async (): Promise<PersonalIpoRecord[]> => {
 
 export const exportPersonalRealizedGains = async (
   user: Pick<LedgerUser, "name">,
-  ipos: PersonalIpoRecord[]
+  ipos: PersonalIpoRecord[],
+  investorShares: import("../types/investor").InvestorShare[] = [],
 ): Promise<void> => {
   const [{ default: ExcelJS }, { default: saveAs }] = await Promise.all([
     import("exceljs"),
@@ -134,6 +135,8 @@ export const exportPersonalRealizedGains = async (
     "Shares Sold",
     "Selling Charges (₹)",
     "Net Sale Proceeds (₹)",
+    "Source",
+    "Investor Sale Date",
   ];
   sheet.getRow(headerRowIndex).font = { bold: true };
   sheet.views = [{ state: "frozen", ySplit: headerRowIndex }];
@@ -174,6 +177,16 @@ export const exportPersonalRealizedGains = async (
     ]);
   });
 
+  for (const share of investorShares) {
+    const profit = share.amount / 100;
+    totalProfit += profit;
+    sheet.addRow([
+      share.ipoName, "INVESTOR SHARE", null, null, null, null, null,
+      null, null, profit, null, null, null, `From investor ${share.investorName}`,
+      new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(new Date(share.date)),
+    ]);
+  }
+
   // Summary Row
   const summaryRow = sheet.addRow([
     "TOTAL",
@@ -202,6 +215,8 @@ export const exportPersonalRealizedGains = async (
   sheet.getColumn(3).width = 16;
   sheet.getColumn(4).width = 16;
   sheet.getColumn(11).width = 12;
+  sheet.getColumn(14).width = 27;
+  sheet.getColumn(15).width = 20;
 
   // Border & alternating background
   sheet.eachRow((row, rowNum) => {
