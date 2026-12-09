@@ -40,8 +40,9 @@ export const getAuditLogs = async (user: LedgerUser): Promise<AuditLog[]> => {
   const now = Date.now();
   const cachedTime = sessionStorage.getItem(keys.time);
   const cachedData = sessionStorage.getItem(keys.data);
+  const canViewAllLogs = user.role === "owner" || user.role === "manager";
 
-  if (cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
+  if (!canViewAllLogs && cachedTime && cachedData && (now - parseInt(cachedTime, 10) < CACHE_DURATION_MS)) {
     try {
       return JSON.parse(cachedData) as AuditLog[];
     } catch (e) {
@@ -64,15 +65,10 @@ export const getAuditLogs = async (user: LedgerUser): Promise<AuditLog[]> => {
     } as AuditLog;
   };
 
-  if (user.role === "owner" || user.role === "manager") {
+  if (canViewAllLogs) {
     const auditQuery = query(collection(db, "audit_logs"), orderBy("timestamp", "desc"));
     const snapshot = await getDocs(auditQuery);
-    const result = snapshot.docs.map(mapDoc);
-    
-    sessionStorage.setItem(keys.data, JSON.stringify(result));
-    sessionStorage.setItem(keys.time, now.toString());
-    
-    return result;
+    return snapshot.docs.map(mapDoc);
   }
 
   const allowedPortfolios: string[] = [];

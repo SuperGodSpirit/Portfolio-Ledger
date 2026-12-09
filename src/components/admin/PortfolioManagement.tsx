@@ -6,13 +6,17 @@ import { getPortfolios, createPsrVersion } from "../../services/portfolioService
 import { useAuth } from "../../context/AuthContext";
 import { Briefcase, Archive, Plus, Users, Save, X, ShieldAlert } from "lucide-react";
 
+type DraftMember = Omit<PortfolioMember, "ratio"> & { ratio: number | null };
+
+const formatShare = (ratio: number) => `${Number(ratio.toFixed(2))}%`;
+
 const PortfolioManagement = () => {
     const { firebaseUser } = useAuth();
     const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
     const [allUsers, setAllUsers] = useState<{uid: string, name: string, status: string}[]>([]);
     const [editingPortfolioId, setEditingPortfolioId] = useState<string | null>(null);
 
-    const [editMembers, setEditMembers] = useState<PortfolioMember[]>([]);
+    const [editMembers, setEditMembers] = useState<DraftMember[]>([]);
     const [newMemberName, setNewMemberName] = useState("");
     const [showDropdown, setShowDropdown] = useState(false);
     
@@ -22,6 +26,11 @@ const PortfolioManagement = () => {
     const [newPortfolioId, setNewPortfolioId] = useState("");
     
     const [showArchived, setShowArchived] = useState(false);
+
+    const manualTotal = editMembers.reduce((sum, member) => sum + (member.ratio ?? 0), 0);
+    const automaticCount = editMembers.filter(member => member.ratio === null).length;
+    const automaticShare = automaticCount === 0 ? 0 : Math.max(0, 100 - manualTotal) / automaticCount;
+    const totalShare = manualTotal + automaticShare * automaticCount;
 
     const fetchData = async () => {
         try {
@@ -87,54 +96,61 @@ const PortfolioManagement = () => {
     // --- PSR EDITOR LOGIC ---
     const startEditing = (portfolio: Portfolio) => {
         setEditingPortfolioId(portfolio.id);
-        setEditMembers(JSON.parse(JSON.stringify(portfolio.members))); // Deep copy
+        const useAutomaticShares = portfolio.automaticPsr || portfolio.members.every(member => member.ratio === 0);
+        setEditMembers(portfolio.members.map(member => ({
+            ...member,
+            ratio: useAutomaticShares ? null : member.ratio,
+        })));
         setNewMemberName("");
         setShowDropdown(false);
     };
 
     const selectUser = (user: {uid: string, name: string}) => {
-        setEditMembers([...editMembers, {
+        setEditMembers(members => [...members, {
             code: user.uid,
             name: user.name,
-            ratio: 0
+            ratio: null,
         }]);
         setNewMemberName("");
         setShowDropdown(false);
     };
 
     const removeMemberFromEdit = (code: string) => {
-        setEditMembers(editMembers.filter(m => m.code !== code));
+        setEditMembers(members => members.filter(m => m.code !== code));
     };
 
     const updateMemberRatio = (code: string, newRatio: string) => {
-        const val = parseFloat(newRatio);
-        setEditMembers(editMembers.map(m => m.code === code ? { ...m, ratio: isNaN(val) ? 0 : val } : m));
+        const ratio = newRatio === "" ? null : Number(newRatio);
+        setEditMembers(members => members.map(m => m.code === code ? { ...m, ratio } : m));
     };
 
     const savePsrChanges = async (portfolio: Portfolio) => {
-        // Validate total is between 99.9 and 100.1
-        const total = editMembers.reduce((sum, m) => sum + m.ratio, 0);
-        if (total < 99.9 || total > 100.1) {
-            if (editMembers.length > 0) {
-                alert(`Total PSR percentage must be 100%. Currently it is ${total.toFixed(2)}%`);
-                return;
-            }
+        const members = editMembers.map(member => ({ ...member, ratio: member.ratio ?? automaticShare }));
+        if (members.some(member => !Number.isFinite(member.ratio) || member.ratio < 0 || member.ratio > 100)) {
+            alert("Each profit share must be between 0% and 100%.");
+            return;
+        }
+        if (members.length > 0 && (totalShare < 99.9 || totalShare > 100.1)) {
+            alert(`Total PSR percentage must be 100%. Currently it is ${totalShare.toFixed(2)}%`);
+            return;
         }
 
         try {
-            const memberCodes = editMembers.map(m => m.code);
+            const memberCodes = members.map(m => m.code);
+            const automaticPsr = automaticCount === members.length;
             
             // 1. Update Portfolio document
             await updateDoc(doc(db, "portfolios", portfolio.id), {
-                members: editMembers,
+                members,
                 memberCodes,
+                automaticPsr,
                 updatedAt: serverTimestamp()
             });
 
             // 2. Create new PSR Version
-            await createPsrVersion(portfolio.id, editMembers, firebaseUser!.uid);
+            await createPsrVersion(portfolio.id, members, firebaseUser!.uid);
 
-            setPortfolios(prev => prev.map(p => p.id === portfolio.id ? { ...p, members: editMembers, memberCodes } : p));
+            setPortfolios(prev => prev.map(p => p.id === portfolio.id ? { ...p, members, memberCodes, automaticPsr } : p));
             setEditingPortfolioId(null);
         } catch (error) {
             console.error(error);
@@ -224,7 +240,7 @@ const PortfolioManagement = () => {
                                 <div className="space-y-4">
                                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
                                         <span className="text-xs uppercase text-ledger-green font-semibold tracking-wider">Edit Members & PSR (%)</span>
-                                        <span className="text-xs text-[#8793a3]">Total: {editMembers.reduce((s, m) => s + m.ratio, 0).toFixed(2)}%</span>
+                                        <span className="text-xs text-[#8793a3]">Total: {totalShare.toFixed(2)}%</span>
                                     </div>
                                     
                                     <div className="space-y-2">
@@ -241,9 +257,13 @@ const PortfolioManagement = () => {
                                                     <input 
                                                         type="number" 
                                                         step="0.01"
-                                                        value={member.ratio} 
+                                                        min="0"
+                                                        max="100"
+                                                        aria-label={`${member.name} profit share (%)`}
+                                                        value={member.ratio ?? ""}
+                                                        placeholder={formatShare(automaticShare)}
                                                         onChange={e => updateMemberRatio(member.code, e.target.value)}
-                                                        className="w-24 bg-[#101418] border border-ledger-line rounded px-2 py-1.5 text-sm text-white focus:border-ledger-green outline-none" 
+                                                        className="w-24 bg-[#101418] border border-ledger-line rounded px-2 py-1.5 text-sm text-white placeholder:text-ledger-gray focus:border-ledger-green outline-none"
                                                     />
                                                     <button onClick={() => removeMemberFromEdit(member.code)} className="p-1.5 text-red-400 hover:bg-red-400/10 rounded">
                                                         <X className="w-4 h-4" />
@@ -252,6 +272,9 @@ const PortfolioManagement = () => {
                                             );
                                         })}
                                     </div>
+                                    {editMembers.length > 0 && (
+                                        <p className="text-xs text-ledger-gray">Blank shares split the remaining percentage equally.</p>
+                                    )}
 
                                     <div className="relative mt-4 pt-4 border-t border-ledger-line/50">
                                         <input 
@@ -312,14 +335,14 @@ const PortfolioManagement = () => {
                                                     return (
                                                         <span key={m.code} className="text-xs bg-red-500/10 border border-red-500/30 text-red-400 px-2 py-1 rounded flex items-center" title="User is deactivated. Rebalance PSR.">
                                                             <ShieldAlert className="w-3 h-3 mr-1" />
-                                                            {m.name} <strong className="ml-1">{m.ratio}%</strong>
+                                                            {m.name} <strong className="ml-1">{formatShare(m.ratio)}</strong>
                                                         </span>
                                                     );
                                                 }
 
                                                 return (
                                                     <span key={m.code} className="text-xs bg-[#101418] border border-ledger-line text-[#c1cad6] px-2 py-1 rounded">
-                                                        {m.name} <strong className="text-white ml-1">{m.ratio}%</strong>
+                                                        {m.name} <strong className="text-white ml-1">{formatShare(m.ratio)}</strong>
                                                     </span>
                                                 );
                                             })}

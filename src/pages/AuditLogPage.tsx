@@ -63,6 +63,7 @@ const AuditLogPage = ({ basePath }: AuditLogPageProps) => {
   });
 
   const formatEventName = (type: string) => {
+    if (type === "terms_accepted") return "New Account Created";
     return type.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase());
   };
 
@@ -106,6 +107,7 @@ const AuditLogPage = ({ basePath }: AuditLogPageProps) => {
           <option value="ipo_restored">IPO Restored</option>
           <option value="settlement_settled">Settlement Settled</option>
           <option value="settlement_pending">Settlement Pending</option>
+          <option value="terms_accepted">New Account Created</option>
           <option value="user_login">User Login</option>
           <option value="user_logout">User Logout</option>
         </select>

@@ -17,6 +17,7 @@ export type Portfolio = {
   name: string;
   memberCodes: MemberCode[];
   members: PortfolioMember[];
+  automaticPsr?: boolean;
   status: PortfolioStatus;
   // Legacy fields
   active?: boolean;

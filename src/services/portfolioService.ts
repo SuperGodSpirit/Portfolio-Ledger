@@ -5,33 +5,38 @@ import {
     getDoc,
     getDocFromServer,
     getDocs,
+    onSnapshot,
     orderBy,
     query,
     serverTimestamp,
     setDoc,
+    type QueryDocumentSnapshot,
 } from "firebase/firestore";
 import { db } from "../config/firebase";
 import type { Portfolio, PortfolioId, PortfolioMember, PsrVersion } from "../types/portfolio";
 import type { LedgerUser } from "../types/user";
 
-export const getPortfolios = async (): Promise<Portfolio[]> => {
-    const portfoliosQuery = query(
-        collection(db, "portfolios"), 
-        orderBy("name", "asc")
-    );
-    
-    const snapshot = await getDocs(portfoliosQuery);
+const portfoliosQuery = () => query(collection(db, "portfolios"), orderBy("name", "asc"));
 
-    return snapshot.docs.map((portfolioDoc) => {
-        const data = portfolioDoc.data() as Omit<Portfolio, "id">;
-        return {
-            ...data,
-            id: portfolioDoc.id,
-            createdAt: data.createdAt ?? null,
-            updatedAt: data.updatedAt ?? null,
-        };
-    });
+const mapPortfolio = (portfolioDoc: QueryDocumentSnapshot): Portfolio => {
+    const data = portfolioDoc.data() as Omit<Portfolio, "id">;
+    return {
+        ...data,
+        id: portfolioDoc.id,
+        createdAt: data.createdAt ?? null,
+        updatedAt: data.updatedAt ?? null,
+    };
 };
+
+export const getPortfolios = async (): Promise<Portfolio[]> => {
+    const snapshot = await getDocs(portfoliosQuery());
+    return snapshot.docs.map(mapPortfolio);
+};
+
+export const subscribeToPortfolios = (
+    onPortfolios: (portfolios: Portfolio[]) => void,
+    onError: (error: Error) => void,
+) => onSnapshot(portfoliosQuery(), snapshot => onPortfolios(snapshot.docs.map(mapPortfolio)), onError);
 
 export const getPortfolioById = async (portfolioId: PortfolioId, requireServer = false): Promise<Portfolio | null> => {
     const portfolioRef = doc(db, "portfolios", portfolioId);

@@ -7,7 +7,9 @@ import Spinner from "../components/ui/Spinner";
 import { useAuth } from "../context/AuthContext";
 import DashboardLayout from "../layouts/DashboardLayout";
 import { archiveIpo, unarchiveIpo, filterIposForUser, getIpos } from "../services/ipoService";
+import { getPortfoliosForUser, subscribeToPortfolios } from "../services/portfolioService";
 import type { IpoRecord } from "../types/ipo";
+import type { Portfolio } from "../types/portfolio";
 
 type IpoHistoryPageProps = {
   basePath: "/owner" | "/manager" | "/viewer";
@@ -24,6 +26,8 @@ type FilterMode = "active" | "archived" | "all";
 const IpoHistoryPage = ({ basePath }: IpoHistoryPageProps) => {
   const { ledgerUser } = useAuth();
   const [ipos, setIpos] = useState<IpoRecord[]>([]);
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [portfolioError, setPortfolioError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filterMode, setFilterMode] = useState<FilterMode>("active");
@@ -34,6 +38,20 @@ const IpoHistoryPage = ({ basePath }: IpoHistoryPageProps) => {
   const [dateTo, setDateTo] = useState("");
 
   const canManage = ledgerUser?.role === "owner" || ledgerUser?.role === "manager";
+
+  useEffect(() => {
+    setPortfolios([]);
+    setPortfolioError(false);
+    if (!ledgerUser) return;
+    if (canManage) return subscribeToPortfolios(setPortfolios, () => setPortfolioError(true));
+
+    let current = true;
+    void getPortfoliosForUser(ledgerUser).then(
+      (assigned) => { if (current) setPortfolios(assigned); },
+      () => { if (current) setPortfolioError(true); },
+    );
+    return () => { current = false; };
+  }, [ledgerUser, canManage]);
   
   const visibleIpos = useMemo(() => {
     if (!ledgerUser) return [];
@@ -161,9 +179,11 @@ const IpoHistoryPage = ({ basePath }: IpoHistoryPageProps) => {
           className="h-10 w-full rounded border border-ledger-line bg-[#101418] px-3 text-sm text-white outline-none transition focus:border-ledger-green"
         >
           <option value="all">All Portfolios</option>
-          <option value="portfolioAlpha">Portfolio Alpha</option>
-          <option value="portfolioBeta">Portfolio Beta</option>
+          {portfolios.map((portfolio) => (
+            <option key={portfolio.id} value={portfolio.id}>{portfolio.name}</option>
+          ))}
         </select>
+        {portfolioError && <p role="status" className="text-xs text-ledger-gray">Couldn’t load portfolio choices.</p>}
         <select
           value={plFilter}
           onChange={(e) => setPlFilter(e.target.value)}

@@ -36,6 +36,13 @@ type DashboardShellProps = {
   portfolioIdFilter?: string;
 };
 
+// The two original portfolios used the local member code H before this account had a UID.
+const himanshuAccount = {
+  uid: "3pLqHaL0bWgOSaW9VlTDkifTEwB2",
+  name: "Himanshujii",
+  legacyPortfolioIds: new Set(["portfolioAlpha", "portfolioBeta"]),
+};
+
 const DashboardShell = ({
   basePath,
   readOnly = false,
@@ -124,7 +131,7 @@ const DashboardShell = ({
     let pendingReceivable = 0;
     let pendingPayable = 0;
 
-    const memberPerformance: Record<string, { [key: string]: number; total: number }> = {};
+    const memberPerformance = new Map<string, { key: string; name: string; total: number; isCurrentUser: boolean }>();
     const monthlyPerformance: Record<
       string,
       { month: string; portfolios: Record<string, number>; userShare: number; timestamp: number }
@@ -176,14 +183,24 @@ const DashboardShell = ({
         userShareTotal += userEntitlement.entitled;
       }
 
-      // Member Performance
-      (snap.memberEntitlements || []).forEach((e) => {
-        if (!memberPerformance[e.memberName]) {
-          memberPerformance[e.memberName] = { total: 0 };
+      // Resolve the legacy identity for display without altering historical entitlements.
+      (snap.memberEntitlements || []).forEach((entitlement) => {
+        const isLegacyHimanshu = himanshuAccount.legacyPortfolioIds.has(ipo.portfolioId) &&
+          entitlement.memberCode === "H" && entitlement.memberName === "Himanshu";
+        const isHimanshujii = isLegacyHimanshu || entitlement.memberCode === himanshuAccount.uid;
+        const name = isHimanshujii ? himanshuAccount.name : entitlement.memberName;
+        const key = isHimanshujii ? `uid:${himanshuAccount.uid}` : `name:${name}`;
+        const entry = memberPerformance.get(key);
+        if (entry) {
+          entry.total += entitlement.entitled;
+          return;
         }
-        memberPerformance[e.memberName][ipo.portfolioId] =
-          (memberPerformance[e.memberName][ipo.portfolioId] || 0) + e.entitled;
-        memberPerformance[e.memberName].total += e.entitled;
+        memberPerformance.set(key, {
+          key,
+          name,
+          total: entitlement.entitled,
+          isCurrentUser: isHimanshujii ? ledgerUser?.uid === himanshuAccount.uid : ledgerUser?.name === name,
+        });
       });
 
       // Monthly Timeline
@@ -218,8 +235,7 @@ const DashboardShell = ({
     const monthlyTimeline = Object.values(monthlyPerformance).sort(
       (a, b) => b.timestamp - a.timestamp
     );
-    const memberLeaderboard = Object.entries(memberPerformance)
-      .map(([name, stats]) => ({ name, ...stats }))
+    const memberLeaderboard = Array.from(memberPerformance.values())
       .sort((a, b) => b.total - a.total);
 
     return {
@@ -797,13 +813,13 @@ const DashboardShell = ({
                   metrics.memberLeaderboard.map((member, idx) => {
                     const isTop = idx === 0;
                     const displayName =
-                      member.name === ledgerUser?.name
+                      member.isCurrentUser
                         ? `${member.name} (You)`
                         : formatStealthName(member.name, idx);
 
                     return (
                       <div
-                        key={member.name}
+                        key={member.key}
                         className={`flex items-center justify-between pb-3 max-xl:gap-2 ${
                           idx !== metrics.memberLeaderboard.length - 1
                             ? "border-b border-white/5"

@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from "lucide-react";
 import { useStealth } from "../../context/StealthContext";
 
-export default function StealthModeButton({ label = "Stealth mode" }: { label?: string }) {
+export default function StealthModeButton({ label = "Privacy mode" }: { label?: string }) {
   const { isStealthMode, toggleStealthMode } = useStealth();
 
   return (
