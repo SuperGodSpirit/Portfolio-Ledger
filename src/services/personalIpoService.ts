@@ -76,7 +76,7 @@ export const getPersonalIposForUser = async (userId: string): Promise<PersonalIp
   });
 };
 
-export const getAllPersonalIposForOwner = async (): Promise<PersonalIpoRecord[]> => {
+export const getAllPersonalIpos = async (): Promise<PersonalIpoRecord[]> => {
   const q = query(collection(db, "personal_ipos"));
   const snapshot = await getDocs(q);
   const items = snapshot.docs.map((d) => mapPersonalIpoDocument(d.id, d.data()));

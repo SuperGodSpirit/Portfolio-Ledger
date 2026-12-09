@@ -9,7 +9,7 @@ import { getAssignedPortfolioIds } from "../../services/userService";
 import DisplayNameForm from "../auth/DisplayNameForm";
 import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
-import { ShieldAlert, UserX, CheckCircle, Clock } from "lucide-react";
+import { ShieldAlert, UserX, CheckCircle, Clock, XCircle } from "lucide-react";
 
 const UserManagement = () => {
     const [users, setUsers] = useState<LedgerUser[]>([]);
@@ -81,6 +81,7 @@ const UserManagement = () => {
         } catch (error) {
             console.error("Failed to update user:", error);
             alert("Failed to update user. Please try again.");
+            if (updates.status) await fetchData();
         }
     };
 
@@ -114,9 +115,30 @@ const UserManagement = () => {
         );
     };
 
+    const pendingActions = (user: LedgerUser) => (
+        <div className="flex flex-wrap justify-end gap-2">
+            <button
+                type="button"
+                onClick={() => handleUpdateUser(user.uid, { status: "rejected" })}
+                className="flex items-center gap-1.5 rounded px-3 py-2 text-sm font-medium text-red-400 hover:bg-red-400/10 md:text-xs"
+                aria-label={`Reject access request for ${user.name}`}
+            >
+                <XCircle className="h-4 w-4" /> Reject
+            </button>
+            <button
+                type="button"
+                onClick={() => handleUpdateUser(user.uid, { status: "active" })}
+                className="flex items-center gap-1.5 rounded bg-ledger-green/10 px-3 py-2 text-sm font-medium text-ledger-green hover:bg-ledger-green/20 md:text-xs"
+            >
+                <CheckCircle className="h-4 w-4" /> Approve
+            </button>
+        </div>
+    );
+
     if (loading) return <Spinner label="Loading users..." />;
 
-    const filteredUsers = showDeactivated ? users : users.filter(u => u.status !== "deactivated");
+    const filteredUsers = users.filter(user =>
+        user.status !== "rejected" && (showDeactivated || user.status !== "deactivated"));
 
     return (
         <div className="space-y-4">
@@ -180,14 +202,7 @@ const UserManagement = () => {
                                 <td className="px-4 py-3 text-right">
                                     {(user.role === 'owner' || user.role === 'manager') ? (
                                         <span className="text-xs text-[#8793a3] italic flex items-center justify-end w-full">Admin</span>
-                                    ) : user.status === "pending" ? (
-                                        <button 
-                                            onClick={() => handleUpdateUser(user.uid, { status: "active" })}
-                                            className="text-ledger-green hover:text-ledger-green/80 text-xs flex items-center justify-end w-full"
-                                        >
-                                            <CheckCircle className="w-3 h-3 mr-1" /> Approve
-                                        </button>
-                                    ) : user.status === "active" ? (
+                                    ) : user.status === "pending" ? pendingActions(user) : user.status === "active" ? (
                                         <button 
                                             onClick={() => handleUpdateUser(user.uid, { status: "deactivated" })}
                                             className="text-red-400 hover:text-red-300 text-xs flex items-center justify-end w-full"
@@ -251,14 +266,7 @@ const UserManagement = () => {
                         <div className="pt-3 border-t border-ledger-line/50 flex justify-end">
                             {(user.role === 'owner' || user.role === 'manager') ? (
                                 <span className="text-xs text-[#8793a3] italic">Admin Access</span>
-                            ) : user.status === "pending" ? (
-                                <button 
-                                    onClick={() => handleUpdateUser(user.uid, { status: "active" })}
-                                    className="text-ledger-green hover:text-ledger-green/80 text-sm font-medium flex items-center bg-ledger-green/10 px-3 py-2 rounded"
-                                >
-                                    <CheckCircle className="w-4 h-4 mr-1.5" /> Approve
-                                </button>
-                            ) : user.status === "active" ? (
+                            ) : user.status === "pending" ? pendingActions(user) : user.status === "active" ? (
                                 <button 
                                     onClick={() => handleUpdateUser(user.uid, { status: "deactivated" })}
                                     className="text-red-400 hover:text-red-300 text-sm font-medium flex items-center bg-red-400/10 px-3 py-2 rounded"

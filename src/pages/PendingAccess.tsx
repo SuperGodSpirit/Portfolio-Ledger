@@ -25,6 +25,10 @@ const PendingAccess = () => {
         return <Navigate to="/login" replace />;
     }
 
+    if (ledgerUser?.status === "rejected") {
+        return <Navigate to="/deactivated" replace />;
+    }
+
     if (ledgerUser && ledgerUser.role !== "guest" && ledgerUser.status !== "pending") {
         return <Navigate to="/" replace />;
     }

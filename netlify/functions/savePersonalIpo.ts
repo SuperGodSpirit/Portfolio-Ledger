@@ -64,7 +64,7 @@ async function savePersonalIpo(db: Firestore, uid: string, email: string | undef
     if (delegated && request.operation === "create") {
       const account = (await transaction.get(db.collection("users").doc(ledgerUid))).data();
       const accountRole = normalizeUserRole(account?.role);
-      if (!accountRole || accountRole === "guest") {
+      if (!accountRole || accountRole === "guest" || account?.status === "rejected") {
         throw new PersonalIpoWriteError("The account’s personal ledger is not available for editing.", 404);
       }
       ledgerName = typeof account?.name === "string" && account.name.trim() ? account.name.trim() : "Investor";

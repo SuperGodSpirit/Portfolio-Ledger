@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
-import { getPersonalLedgerMembers, type PersonalLedgerMember } from "../../services/userService";
+import { subscribeToPersonalLedgerMembers, type PersonalLedgerMember } from "../../services/userService";
 import PersonalLedgerSection from "./PersonalLedgerSection";
 
 export default function PersonalLedgerPanel() {
@@ -20,15 +20,13 @@ export default function PersonalLedgerPanel() {
   const selected = selectableMembers?.find((member) => member.uid === selectedId);
 
   useEffect(() => {
-    if (!canManage) return;
-    let current = true;
     setMembers(null);
     setFailed(false);
-    void getPersonalLedgerMembers().then(
-      (data) => { if (current) setMembers(data); },
-      () => { if (current) setFailed(true); },
-    );
-    return () => { current = false; };
+    if (!canManage) return;
+    return subscribeToPersonalLedgerMembers(setMembers, () => {
+      setMembers(null);
+      setFailed(true);
+    });
   }, [canManage, ledgerUser?.uid, retry]);
 
   const chooseLedger = (uid: string) => {

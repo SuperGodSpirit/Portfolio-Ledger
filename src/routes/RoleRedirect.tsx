@@ -23,10 +23,11 @@ const RoleRedirect = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (ledgerUser.status === "pending" || ledgerUser.active === false || ledgerUser.status === "deactivated") {
-    if (ledgerUser.status === "pending") {
-      return <Navigate to="/pending" replace />;
-    }
+  if (ledgerUser.status === "pending") {
+    return <Navigate to="/pending" replace />;
+  }
+
+  if (ledgerUser.active === false || ledgerUser.status === "deactivated" || ledgerUser.status === "rejected") {
     return <Navigate to="/deactivated" replace />;
   }
 

@@ -1,7 +1,7 @@
 import type { Timestamp } from "firebase/firestore";
 
 export type UserRole = "owner" | "manager" | "viewer" | "guest";
-type UserStatus = "pending" | "active" | "deactivated";
+type UserStatus = "pending" | "active" | "deactivated" | "rejected";
 
 export interface NotificationPreferences {
   enabled: boolean;

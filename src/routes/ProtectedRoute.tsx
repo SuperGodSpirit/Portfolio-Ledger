@@ -22,6 +22,10 @@ const ProtectedRoute = ({ allowedRoles }: ProtectedRouteProps) => {
     return <Navigate to="/login" replace />;
   }
 
+  if (ledgerUser.status === "rejected") {
+    return <Navigate to="/deactivated" replace />;
+  }
+
   if (ledgerUser.status === "pending" || ledgerUser.role === "guest") {
     return <Navigate to="/pending" replace />;
   }

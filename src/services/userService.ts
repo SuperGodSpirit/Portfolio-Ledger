@@ -1,6 +1,6 @@
-import { collection, doc, getDoc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
+import { collection, doc, getDoc, onSnapshot, runTransaction, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../config/firebase";
-import { normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
+import { isActiveLedgerProfile, normalizeUserRole, type LedgerUser, type NotificationPreferences } from "../types/user";
 
 type UserDocumentData = {
   name?: unknown;
@@ -36,6 +36,16 @@ export const updateDisplayName = async (uid: string, value: string): Promise<str
   return name;
 };
 
+export const resubmitAccessRequest = async (uid: string): Promise<void> => {
+  const profile = doc(db, "users", uid);
+  await runTransaction(db, async (transaction) => {
+    const status = (await transaction.get(profile)).data()?.status;
+    if (status === "pending") return;
+    if (status !== "rejected") throw new Error("Only declined access requests can be resubmitted.");
+    transaction.update(profile, { status: "pending", updatedAt: serverTimestamp() });
+  });
+};
+
 export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
   if (Array.isArray(data.portfolios)) {
     return data.portfolios.filter((id): id is string => typeof id === "string");
@@ -49,16 +59,23 @@ export const getAssignedPortfolioIds = (data: UserDocumentData): string[] => {
 
 export type PersonalLedgerMember = Pick<LedgerUser, "uid" | "name"> & { role: "owner" | "manager" | "viewer" };
 
-export const getPersonalLedgerMembers = async (): Promise<PersonalLedgerMember[]> => {
-  const snapshot = await getDocs(collection(db, "users"));
-  return snapshot.docs.flatMap((profile) => {
+export const subscribeToPersonalLedgerMembers = (
+  onMembers: (members: PersonalLedgerMember[]) => void,
+  onError: () => void,
+) => onSnapshot(collection(db, "users"), (snapshot) => {
+  const members = snapshot.docs.flatMap((profile) => {
     const data = profile.data();
-    const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
+    const legacyDeactivated = (data.status === undefined || data.status === "") && data.active === false;
+    if (!isActiveLedgerProfile(data) && data.status !== "deactivated" && !legacyDeactivated) return [];
+
     const role = normalizeUserRole(data.role);
     if (!role || role === "guest") return [];
+
+    const name = typeof data.name === "string" && data.name.trim() ? data.name.trim() : "Investor";
     return [{ uid: profile.id, name, role }];
   }).sort((a, b) => a.name.localeCompare(b.name) || a.uid.localeCompare(b.uid));
-};
+  onMembers(members);
+}, onError);
 
 export const getLedgerUser = async (uid: string): Promise<LedgerUser | null> => {
   const userSnapshot = await getDoc(doc(db, "users", uid));
@@ -70,7 +87,7 @@ export const getLedgerUser = async (uid: string): Promise<LedgerUser | null> => 
   const data = userSnapshot.data() as UserDocumentData;
   const role = normalizeUserRole(data.role);
 
-  const status = data.status === "pending" || data.status === "active" || data.status === "deactivated"
+  const status = data.status === "pending" || data.status === "active" || data.status === "deactivated" || data.status === "rejected"
     ? data.status
     : (!data.status && data.active === true ? "active" : "deactivated");
   const portfolios = getAssignedPortfolioIds(data);

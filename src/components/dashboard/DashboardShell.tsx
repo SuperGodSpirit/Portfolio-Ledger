@@ -17,7 +17,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getTrueIpoStatus } from "../../utils/ipoUtils";
 import { getIpos, filterIposForUser } from "../../services/ipoService";
-import { getAllPersonalIposForOwner } from "../../services/personalIpoService";
+import { getAllPersonalIpos } from "../../services/personalIpoService";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
 import { useAuth } from "../../context/AuthContext";
 import { useStealth } from "../../context/StealthContext";
@@ -57,14 +57,16 @@ const DashboardShell = ({
   const [isOwnerApplyOpen, setIsOwnerApplyOpen] = useState(false);
 
   const isOwner = ledgerUser?.role === "owner";
+  const canViewPersonalDirectory = ledgerUser?.status === "active" &&
+    (isOwner || ledgerUser.role === "manager");
 
   const refreshPersonalIpos = async () => {
-    if (!isOwner) return;
+    if (!canViewPersonalDirectory) return;
     try {
-      const pIpos = await getAllPersonalIposForOwner();
+      const pIpos = await getAllPersonalIpos();
       setPersonalIpos(pIpos);
     } catch (err) {
-      console.error("Failed to refresh personal IPOs for owner", err);
+      console.error("Failed to refresh personal IPOs", err);
     }
   };
 
@@ -74,9 +76,9 @@ const DashboardShell = ({
         if (!ledgerUser) return;
         const [allIpos, pIpos] = await Promise.all([
           getIpos(ledgerUser),
-          isOwner
-            ? getAllPersonalIposForOwner().catch((err) => {
-                console.error("Failed to fetch personal IPOs for owner", err);
+          canViewPersonalDirectory
+            ? getAllPersonalIpos().catch((err) => {
+                console.error("Failed to fetch personal IPOs", err);
                 return [] as PersonalIpoRecord[];
               })
             : Promise.resolve([]),
@@ -96,7 +98,7 @@ const DashboardShell = ({
     };
 
     void fetchDashboardData();
-  }, [readOnly, ledgerUser, portfolioIdFilter, isOwner]);
+  }, [readOnly, ledgerUser, portfolioIdFilter, canViewPersonalDirectory]);
 
   const metrics = useMemo(() => {
     const activeIpos = ipos.filter((ipo) => getTrueIpoStatus(ipo) === "active");
@@ -682,8 +684,7 @@ const DashboardShell = ({
           </div>
         )}
 
-        {/* ALL MEMBERS' PERSONAL LEDGERS DIRECTORY (Owner Super-View) */}
-        {isOwner && viewPerspective !== "groups" && (
+        {canViewPersonalDirectory && viewPerspective !== "groups" && (
           <div className={`${solidCardClass} phone-member-directory`}>
             <div className="phone-member-directory-heading flex items-center justify-between mb-4">
               <h4 className="text-xs font-semibold uppercase tracking-widest text-ledger-gray flex items-center gap-2">
@@ -691,7 +692,7 @@ const DashboardShell = ({
                 All Members' Personal Ledgers Directory
               </h4>
               <span className="text-[11px] text-ledger-gray">
-                Owner Access: Visible only to you
+                Visible to owners and managers
               </span>
             </div>
 
@@ -719,8 +720,8 @@ const DashboardShell = ({
                   </thead>
                   <tbody role="rowgroup" className="divide-y divide-white/5">
                     {ownerPersonalMetrics.memberSoloDirectory.map((m, idx) => {
-                      const isOwnerUser = m.userId === ledgerUser?.uid;
-                      const displayName = isOwnerUser
+                      const isCurrentUser = m.userId === ledgerUser?.uid;
+                      const displayName = isCurrentUser
                         ? `${m.userName} (You)`
                         : formatStealthName(m.userName, idx);
                       const rate =
@@ -908,18 +909,18 @@ const DashboardShell = ({
         />
       </div>
 
-      {/* DRILLDOWN MODAL FOR OWNER TO INSPECT MEMBER'S PERSONAL LEDGER OR MANAGE OWN */}
+      {/* Personal ledger drilldown */}
       <Modal
         title={
           selectedMember?.userId === ledgerUser?.uid
             ? "My Personal IPO Ledger"
             : `Member Personal Ledger: ${formatStealthName(selectedMember?.userName || "")}`
         }
-        isOpen={!!selectedMember}
+        isOpen={canViewPersonalDirectory && !!selectedMember}
         onClose={() => setSelectedMember(null)}
         maxWidth="max-w-4xl"
       >
-        {selectedMember && (
+        {canViewPersonalDirectory && selectedMember && (
           <div className="pt-2">
             {selectedMember.userId !== ledgerUser?.uid && (
               <Link to={`${basePath}/personal?viewer=${encodeURIComponent(selectedMember.userId)}`}

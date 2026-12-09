@@ -73,7 +73,22 @@ service cloud.firestore {
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt']);
       }
 
+      // A stale approval must never reactivate a rejected request.
+      allow update: if isActiveUser() && isOwnerOrManager() &&
+        resource.data.get('role', '').lower() in ['viewer', 'guest'] &&
+        resource.data.get('status', '') == 'pending' &&
+        request.resource.data.get('status', '') == 'rejected' &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow update: if isAuthenticated() && request.auth.uid == userId &&
+        resource.data.get('status', '') == 'rejected' &&
+        request.resource.data.get('status', '') == 'pending' &&
+        request.resource.data.updatedAt == request.time &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']);
+
       allow update: if (
+        resource.data.get('status', '') != 'rejected' && request.resource.data.get('status', '') != 'rejected'
+      ) && ((
         isAuthenticated() && request.auth.uid == userId && isNameOnlyUpdate() &&
         (isActiveProfile(resource.data) || resource.data.get('status', '') == 'pending')
       ) || (isActiveUser() && (!changesUserName() || validUserName()) && (
@@ -88,7 +103,7 @@ service cloud.firestore {
          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
            'notificationTokens', 'notifications', 'lastReadNotificationAt'
          ]))
-      ));
+      )));
       allow delete: if isActiveUser() && isOwner();
 
       match /notificationReads/{notificationId} {

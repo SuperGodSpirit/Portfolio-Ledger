@@ -131,11 +131,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (!profileUid) return;
     return onSnapshot(doc(db, "users", profileUid), snapshot => {
-      const name = snapshot.data()?.name;
-      if (typeof name !== "string" || !name.trim()) return;
-      setLedgerUser(current => current?.uid === profileUid && current.name !== name
-        ? { ...current, name }
-        : current);
+      const profile = snapshot.data();
+      setLedgerUser(current => {
+        if (current?.uid !== profileUid || !profile) return current;
+        const name = typeof profile.name === "string" && profile.name.trim() ? profile.name : current.name;
+        const status = profile.status === "rejected" ||
+          (current.status === "rejected" && profile.status === "pending")
+          ? profile.status
+          : current.status;
+        if (current.name === name && current.status === status) return current;
+        return { ...current, name, status, active: status === "rejected" ? false : current.active };
+      });
     }, () => {});
   }, [profileUid]);
 
