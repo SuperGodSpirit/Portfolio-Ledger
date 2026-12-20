@@ -258,12 +258,11 @@ function parseFinancialDetails(html) {
 
 async function scrapeInvestorGain({ enrich = true } = {}) {
   const puppeteer = require("puppeteer");
-  console.log("Fetching InvestorGain GMP data...");
+  console.log("Fetching InvestorGain IPO data...");
   const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] });
   let result;
   try {
     const page = await browser.newPage();
-    await page.setUserAgent("Mozilla/5.0");
     await page.setUserAgent("Mozilla/5.0");
     const response = await page.goto(sourceUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
     if (!response?.ok()) throw new Error("InvestorGain market page returned HTTP " + (response?.status() ?? "unknown"));
@@ -327,15 +326,28 @@ async function updateFirestore(db, ipos) {
   }
 }
 
+async function runScraper({
+  dryRun = process.argv.includes("--dry-run"),
+  scrape = scrapeInvestorGain,
+  getDatabase = initializeFirestore,
+  write = updateFirestore,
+} = {}) {
+  const ipos = await scrape({ enrich: !dryRun });
+  if (!ipos.length) throw new Error("No valid IPO rows; refusing to update Firestore.");
+  if (dryRun) {
+    console.log("Read-only validation: " + ipos.length + " IPOs, " +
+      ipos.filter(ipo => ipo.gmp !== "N/A").length + " with published GMP. No Firestore writes.");
+    return;
+  }
+  await write(getDatabase(), ipos);
+  console.log("Successfully updated Firestore with IPO data.");
+}
+
 if (require.main === module) {
-  (async () => {
-    const db = initializeFirestore();
-    await updateFirestore(db, await scrapeInvestorGain());
-    console.log("Successfully updated Firestore with IPO data.");
-  })().catch(error => {
+  runScraper().catch(error => {
     console.error("Fatal error in scraper:", error);
     process.exitCode = 1;
   });
 }
 
-module.exports = { parseMarketIpos, parseFinancialDetails, scrapeInvestorGain };
+module.exports = { parseMarketIpos, parseFinancialDetails, scrapeInvestorGain, runScraper };

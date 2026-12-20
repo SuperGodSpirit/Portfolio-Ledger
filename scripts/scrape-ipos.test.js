@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { parseMarketIpos, parseFinancialDetails } = require("./scrape-ipos");
+const { parseMarketIpos, parseFinancialDetails, runScraper } = require("./scrape-ipos");
 
 const oldHeaders = ["Name", "GMP", "Rating", "Sub", "Price (₹)", "IPO Size", "Lot", "Open", "Close", "BoA Dt", "Listing"];
 const newHeaders = ["Name▲▼", "🔥Rating▲▼", "Sub", "Price (₹)▲▼", "IPO Size▲▼", "Lot", "Open", "Close", "BoA Dt▲▼", "Listing", "Updated-On▲▼", "Anchor▲▼"];
@@ -86,6 +86,37 @@ test("rejects unknown or ambiguous required headers rather than guessing indexes
     newHeaders.map((value, i) => i === 8 ? "Listing" : value)]) {
     assert.throws(() => parseMarketIpos(marketTable(newRow, headers), "2026-12-20"), /Matched tables: 0/);
   }
+});
+
+test("dry run skips financial enrichment and never initializes or writes Firestore", async () => {
+  await runScraper({
+    dryRun: true,
+    scrape: async options => {
+      assert.deepEqual(options, { enrich: false });
+      return [{ id: "test", gmp: "N/A" }];
+    },
+    getDatabase: () => assert.fail("read-only mode must not initialize Firestore"),
+    write: () => assert.fail("read-only mode must not write Firestore"),
+  });
+});
+
+test("production writes only parsed results and refuses an empty scrape", async () => {
+  const db = {};
+  const ipos = [{ id: "test", gmp: "N/A" }];
+  let written = false;
+  await runScraper({ dryRun: false, scrape: async options => {
+    assert.deepEqual(options, { enrich: true });
+    return ipos;
+  }, getDatabase: () => db, write: async (database, rows) => {
+    assert.equal(database, db);
+    assert.equal(rows, ipos);
+    written = true;
+  } });
+  assert.equal(written, true);
+  await assert.rejects(runScraper({
+    dryRun: false, scrape: async () => [],
+    getDatabase: () => assert.fail("empty scrape must not initialize Firestore"),
+  }), /No valid IPO rows/);
 });
 
 test("rejects missing columns, impossible dates, reversed dates and empty pages", () => {
