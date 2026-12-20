@@ -1,8 +1,9 @@
 const path = require('path');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 
+function initializeDatabase() {
+require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
 let serviceAccount;
 if (process.env.FIREBASE_SERVICE_ACCOUNT) {
   try {
@@ -28,21 +29,25 @@ if (getApps().length === 0) {
   });
 }
 
-const db = getFirestore();
+return getFirestore();
+}
 
 function calculateAccuracyScore(actualGain, outlook) {
   // 1. Distance Score (Max 70)
-  const gmpMidpoint = (outlook.gmpCase.min + outlook.gmpCase.max) / 2;
-  const distance = Math.abs(actualGain - gmpMidpoint);
+  const hasGmp = outlook.gmpAtGeneration !== null && outlook.inputSnapshot?.gmp !== null &&
+    outlook.gmpCase && outlook.gmpCase.probability !== 0;
+  const anchor = hasGmp ? outlook.gmpCase : outlook.baseCase;
+  const midpoint = (anchor.min + anchor.max) / 2;
+  const distance = Math.abs(actualGain - midpoint);
   let distanceScore = 70 - (distance * 1.5);
   distanceScore = Math.max(0, distanceScore);
 
   // 2. Coverage Bonus (Max 20)
   let coverageBonus = 0;
-  if (actualGain >= outlook.gmpCase.min && actualGain <= outlook.gmpCase.max) {
+  if (hasGmp && actualGain >= outlook.gmpCase.min && actualGain <= outlook.gmpCase.max) {
     coverageBonus = 20;
   } else if (actualGain >= outlook.baseCase.min && actualGain <= outlook.baseCase.max) {
-    coverageBonus = 15;
+    coverageBonus = hasGmp ? 15 : 20;
   } else if (
     (actualGain >= outlook.bullCase.min && actualGain <= outlook.bullCase.max) ||
     (actualGain >= outlook.bearCase.min && actualGain <= outlook.bearCase.max)
@@ -76,6 +81,7 @@ async function fetchActualListingGain(ipoName) {
 }
 
 async function run() {
+  const db = initializeDatabase();
   console.log("Checking for listed IPOs to score...");
   const iposSnapshot = await db.collection('market_ipos')
     .where('status', '==', 'listed')
@@ -110,4 +116,5 @@ async function run() {
   }
 }
 
-run().catch(console.error);
+if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
+module.exports = { calculateAccuracyScore };

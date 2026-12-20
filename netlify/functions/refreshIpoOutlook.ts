@@ -7,7 +7,7 @@ import {
   MODEL_VERSION, 
   PROMPT_VERSION, 
   isValid,
-  parseGmp,
+  buildInputSnapshot,
   OutlookGenerator 
 } from "../../lib/outlookGenerator";
 
@@ -119,7 +119,8 @@ export const handler: Handler = async (event) => {
     }
     const ipoData = ipoDoc.data();
 
-    const currentGmpVal = parseGmp(ipoData?.gmp);
+    const inputSnapshot = buildInputSnapshot(ipoData || {});
+    const currentGmpVal = inputSnapshot.gmp;
 
     // Set status to generating
     await outlookRef.set({ status: "generating" }, { merge: true });
@@ -132,27 +133,13 @@ export const handler: Handler = async (event) => {
     }
 
     const generator = new OutlookGenerator(apiKey, process.env.GEMINI_API_KEY_BACKUP);
-    const inputSnapshot = {
-      gmp: currentGmpVal,
-      peRatio: ipoData?.peRatio ?? null,
-      ronw: ipoData?.ronw ?? null,
-      revenueGrowth: ipoData?.revenueGrowth ?? null,
-      profitGrowth: ipoData?.profitGrowth ?? null,
-      debtToEquity: ipoData?.debtToEquity ?? null,
-      issueSize: ipoData?.issueSize ?? null,
-    };
-
     let outlookData;
     const startTime = Date.now();
     try {
-      outlookData = await generator.generateOutlookPayload(ipoData);
-      outlookData.confidenceScore = Math.max(0, Math.min(100, outlookData.confidenceScore));
-      
+      outlookData = await generator.generateOutlookPayload(ipoData);      
       if (!isValid(outlookData, inputSnapshot)) {
          console.log(`Initial validation failed for ${ipoData?.name}, retrying once...`);
-         outlookData = await generator.generateOutlookPayload(ipoData);
-         outlookData.confidenceScore = Math.max(0, Math.min(100, outlookData.confidenceScore));
-         if (!isValid(outlookData, inputSnapshot)) {
+         outlookData = await generator.generateOutlookPayload(ipoData);         if (!isValid(outlookData, inputSnapshot)) {
              throw new Error("AI validation failed after retry.");
          }
       }

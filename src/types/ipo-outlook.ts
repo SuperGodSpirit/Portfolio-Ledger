@@ -3,7 +3,7 @@ import { Timestamp } from "firebase/firestore";
 type ScenarioRange = {
   min: number;
   max: number;
-  probability?: "Low" | "Moderate" | "High";
+  probability?: number | "Low" | "Moderate" | "High";
 };
 export type IpoOutlook = {
   id: string;
@@ -14,7 +14,7 @@ export type IpoOutlook = {
   promptVersion?: string;
 
   generatedAt: Timestamp | { toMillis: () => number } | any;
-  gmpAtGeneration?: number;
+  gmpAtGeneration?: number | null;
   generationDurationMs?: number;
   triggerReason?: string;
   triggeredBy?: string;
@@ -42,13 +42,14 @@ export type IpoOutlook = {
   rationale: string;
 
   inputSnapshot?: {
-    gmp?: number;
+    gmp?: number | null;
+    subscription?: number | null;
     peRatio?: number | null;
     ronw?: number | null;
     revenueGrowth?: number | null;
     profitGrowth?: number | null;
     debtToEquity?: number | null;
-    issueSize?: number;
+    issueSize?: number | null;
   };
 
   rawResponse?: string;

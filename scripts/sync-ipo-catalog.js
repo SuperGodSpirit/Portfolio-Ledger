@@ -1,4 +1,4 @@
-const source = "https://theipolist.in/data/ipos.json";
+const defaultSource = "https://theipolist.in/data/ipos.json";
 const { createHash } = require("node:crypto");
 const catalogDocument = "market_ipos_meta/ipo-catalog-2026";
 const startDate = "2026-01-01";
@@ -12,16 +12,43 @@ const date = (value) => {
 const number = (value) => Number.isFinite(value) ? value : null;
 const positive = (value) => Number.isFinite(value) && value > 0 ? value : null;
 const nameKey = (value) => typeof value === "string"
-  ? value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/(?:\s+(?:ipo|limited|ltd))+$/, "")
+  ? value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim().replace(/(?:\s+(?:ipo|limited|ltd|sme))+$/, "")
   : "";
+
+function marketGmp(market) {
+  const raw = typeof market?.gmp === "string" ? market.gmp.replace(/[₹,\s]/g, "").replace(/\u2212/g, "-") : market?.gmp;
+  return typeof raw === "string" && /^[+-]?\d+(?:\.\d+)?$/.test(raw) ? number(Number(raw)) : number(raw);
+}
+
+function marketIndex(marketRows) {
+  const result = new Map();
+  for (const market of marketRows) {
+    const key = nameKey(market.name);
+    if (key) result.set(key, result.has(key) ? null : market);
+  }
+  return result;
+}
+
+function overlayCachedCatalog(rows, marketRows) {
+  // Do not replace archive identifiers, dates or listing gains with partial market data.
+  const byName = marketIndex(marketRows);
+  const byId = new Map(marketRows.map(market => [market.id, market]));
+  const names = new Map();
+  for (const row of rows) {
+    const key = nameKey(row.name);
+    names.set(key, (names.get(key) ?? 0) + 1);
+  }
+  return rows.map(row => {
+    const key = nameKey(row.name);
+    const market = byId.get(row.marketIpoId) ?? (names.get(key) === 1 ? byName.get(key) : null);
+    // Unmatched or no-longer-published GMP is not a current quote.
+    return { ...row, gmp: marketGmp(market), ...(market?.id && { marketIpoId: market.id }) };
+  });
+}
 
 function buildCatalog(feed, marketRows, today) {
   if (!Array.isArray(feed?.ipos)) throw new Error("IPO archive response is missing its issue list.");
-  const marketByName = new Map();
-  for (const market of marketRows) {
-    const key = nameKey(market.name);
-    if (key) marketByName.set(key, marketByName.has(key) ? null : market);
-  }
+  const marketByName = marketIndex(marketRows);
   const archiveNames = new Map();
   for (const row of feed.ipos) {
     const key = nameKey(row.name);
@@ -39,8 +66,7 @@ function buildCatalog(feed, marketRows, today) {
     if (!firstDate || firstDate > today || (closeDate ?? firstDate) < startDate) continue;
     const key = nameKey(name);
     const market = archiveNames.get(key) === 1 ? marketByName.get(key) : null;
-    const rawGmp = typeof market?.gmp === "string" ? market.gmp.replace(/[₹,\s]/g, "") : market?.gmp;
-    const gmp = typeof rawGmp === "string" && /^[+-]?\d+(?:\.\d+)?$/.test(rawGmp) ? number(Number(rawGmp)) : number(rawGmp);
+    const gmp = marketGmp(market);
     records.set(id, {
       id, name, closeDate, listingDate, allotmentDate: date(row.allotment_date),
       priceMin: positive(row.price_band_min_inr), priceMax: positive(row.price_band_max_inr),
@@ -72,19 +98,54 @@ function catalogDatabase() {
   return getFirestore(initializeApp({ credential: cert(credentials) }));
 }
 
+async function getMarketRows(db) {
+  const metadata = await db.doc("market_ipos_meta/metadata").get();
+  const fetchedAt = metadata.get("lastFetchedAt");
+  if (!fetchedAt) return [];
+  const snapshot = await db.collection("market_ipos").select("name", "gmp", "sourceFetchedAt").get();
+  return snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }))
+    .filter(row => row.sourceFetchedAt === fetchedAt);
+}
+
+async function keepSavedCatalog(db, reason) {
+  const ref = db.doc(catalogDocument);
+  const marketRows = await getMarketRows(db);
+  await db.runTransaction(async transaction => {
+    const previous = await transaction.get(ref);
+    const rows = previous.get("rows");
+    if (!Array.isArray(rows) || !rows.length) throw new Error(reason + "; no saved IPO catalog is available.");
+    if (marketRows.length) {
+      const updated = overlayCachedCatalog(rows, marketRows);
+      const serialized = JSON.stringify(updated);
+      if (Buffer.byteLength(serialized) > 750_000) throw new Error("Cached IPO catalog is too large.");
+      const contentHash = createHash("sha256").update(serialized).digest("hex");
+      if (contentHash !== previous.get("contentHash")) {
+        transaction.set(ref, { rows: updated, contentHash, marketOverlayAt: new Date() }, { merge: true });
+      }
+    }
+    console.warn(`::warning title=IPO archive unavailable::${reason}. Keeping ${rows.length} saved IPOs; archive dates and listing gains are unchanged.`);
+  });
+}
+
 async function main({
   dryRun = process.argv.includes("--dry-run"),
   fetchArchive = fetch,
   getDatabase = catalogDatabase,
+  source = process.env.IPO_ARCHIVE_URL || defaultSource,
 } = {}) {
-  const response = await fetchArchive(source, { signal: AbortSignal.timeout(30_000) });
-  if (response.status === 403 && !dryRun) {
-    const previous = await getDatabase().doc(catalogDocument).get();
-    const rows = previous.get("rows");
-    if (Array.isArray(rows) && rows.length > 0) {
-      console.warn(`::warning title=IPO catalog refresh skipped::The archive returned HTTP 403. Keeping ${rows.length} saved IPOs.`);
-      return;
-    }
+  const url = new URL(source);
+  if (url.protocol !== "https:" || url.username || url.password) throw new Error("IPO_ARCHIVE_URL must be an authorized HTTPS feed without credentials in the URL.");
+  let response;
+  try {
+    response = await fetchArchive(url.href, { signal: AbortSignal.timeout(30_000) });
+  } catch (error) {
+    if (dryRun) throw error;
+    await keepSavedCatalog(getDatabase(), "The archive request failed");
+    return;
+  }
+  if (!dryRun && (response.status === 403 || response.status === 429 || response.status >= 500)) {
+    await keepSavedCatalog(getDatabase(), "The archive returned HTTP " + response.status);
+    return;
   }
   if (!response.ok) throw new Error(`IPO archive returned HTTP ${response.status}.`);
   const feed = await response.json();
@@ -92,8 +153,7 @@ async function main({
   let marketRows = [];
   if (!dryRun) {
     db = getDatabase();
-    const snapshot = await db.collection("market_ipos").select("name", "gmp").get();
-    marketRows = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+    marketRows = await getMarketRows(db);
   }
   const rows = buildCatalog(feed, marketRows, indiaDate.format(new Date()));
   const serialized = JSON.stringify(rows);
@@ -117,4 +177,4 @@ if (require.main === module) main().catch((error) => {
   console.error(error.message);
   process.exitCode = 1;
 });
-module.exports = { buildCatalog, main };
+module.exports = { buildCatalog, overlayCachedCatalog, main };

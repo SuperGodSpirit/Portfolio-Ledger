@@ -9,6 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { auth } from "../../config/firebase";
 
 import type { MarketIpo } from "../../types/market-ipo";
+import { parseGmp } from "../../utils/marketGmp";
 
 type IpoOutlookSectionProps = {
   ipo: MarketIpo;
@@ -91,18 +92,14 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
   const handleRefresh = async () => {
     // If we have an existing snapshot, check if there's a meaningful change
     if (outlook?.inputSnapshot) {
-      // Parse current GMP
-      let currentGmpVal = 0;
-      if (ipo.gmp) {
-        const match = ipo.gmp.match(/[\d.]+/);
-        if (match) currentGmpVal = parseFloat(match[0]);
-      }
+      const currentGmpVal = parseGmp(ipo.gmp);
 
       // Compare with inputSnapshot
       const snap = outlook.inputSnapshot;
       let hasMeaningfulChange = false;
       
-      if (currentGmpVal !== (snap.gmp || 0)) hasMeaningfulChange = true;
+      if (currentGmpVal !== parseGmp(snap.gmp)) hasMeaningfulChange = true;
+      if ((ipo.subscription ?? null) !== (snap.subscription ?? null)) hasMeaningfulChange = true;
       if (ipo.peRatio !== snap.peRatio && (ipo.peRatio || snap.peRatio)) hasMeaningfulChange = true;
       if (ipo.issueSize !== snap.issueSize && (ipo.issueSize || snap.issueSize)) hasMeaningfulChange = true;
       if (ipo.profitGrowth !== snap.profitGrowth && (ipo.profitGrowth || snap.profitGrowth)) hasMeaningfulChange = true;
@@ -268,7 +265,8 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
             {[
               { title: "Bear Case", data: outlook.bearCase, color: "text-red-400" },
               { title: "Base Case", data: outlook.baseCase, color: "text-ledger-muted" },
-              { title: "GMP Case", data: outlook.gmpCase, color: "text-ledger-primary" },
+              ...(parseGmp(ipo.gmp) !== null && outlook.gmpAtGeneration !== null && outlook.inputSnapshot?.gmp !== null
+                ? [{ title: "GMP Case", data: outlook.gmpCase, color: "text-ledger-primary" }] : []),
               { title: "Bull Case", data: outlook.bullCase, color: "text-ledger-green" }
             ].map(({ title, data, color }) => (
               <div key={title} className="bg-ledger-bg p-3 rounded border border-ledger-line relative overflow-hidden group hover:border-ledger-line/80 transition-colors">
@@ -294,6 +292,9 @@ const IpoOutlookSection = ({ ipo }: IpoOutlookSectionProps) => {
               </div>
             ))}
           </div>
+          {(parseGmp(ipo.gmp) === null || outlook.gmpAtGeneration === null) && (
+            <p className="mt-2 text-xs text-ledger-muted">Published GMP unavailable. No current GMP scenario is shown.</p>
+          )}
         </div>
 
         <div>

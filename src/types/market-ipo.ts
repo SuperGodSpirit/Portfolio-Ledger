@@ -12,6 +12,8 @@ export type MarketIpo = {
   openDateIso?: string | null;
   closeDateIso?: string | null;
   gmp: string | null;
+  subscription?: number | null;
+  sourceFetchedAt?: string;
   status: MarketIpoStatus;
   sourceLink?: string;
   peRatio?: number | null;

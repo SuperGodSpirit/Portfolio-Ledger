@@ -93,6 +93,20 @@ Instead of messy spreadsheets, PaisaFolio provides a secure, role-based dashboar
    npx tsx scripts/generate-outlooks.ts
    ```
 
+   For a read-only source check, run `node scripts/scrape-ipos.js --dry-run`, or run the
+   **Scrape Market IPOs** GitHub workflow with **dry_run** enabled. No Firebase or Gemini credentials
+   are needed for that check. Source-code pushes run the tests and read-only scraper, not production writes.
+
+   The InvestorGain table is mapped by header name. GMP is optional and unavailable data is not treated
+   as a zero premium. AI outlooks use fundamentals, valuation, and published subscription data without
+   GMP; the legacy GMP scenario is a zero-weight compatibility field when no premium is available.
+   Scheduled refreshes update Firestore twice daily only after parsing valid records.
+
+   The separate annual archive can return HTTP 403. The job preserves saved archive IDs, dates and
+   listing gains and overlays available current market quotes. An authorized compatible HTTPS archive
+   feed can be configured as the GitHub Actions repository variable `IPO_ARCHIVE_URL`; do not bypass
+   the source's access restrictions. A cached archive is not a confirmed fresh archive.
+
 ---
 
 ## 📄 License

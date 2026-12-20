@@ -3,7 +3,7 @@ const cheerio = require("cheerio");
 const { initializeApp, getApps, cert } = require("firebase-admin/app");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 
-const sourceUrl = "https://investorgain.com/report/live-ipo-gmp/331/";
+const sourceUrl = "https://www.investorgain.com/report/ipo-live/331/";
 const dateFormatter = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" });
 const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const missingValue = /^(?:[-–—]+|n\/?a|tba|tbd|to be announced)?$/i;
@@ -80,78 +80,124 @@ function getIssuerLink(href) {
   return null;
 }
 
+// Use column labels, not positions: InvestorGain can remove or reorder optional columns.
+const headerAliases = {
+  name: /^(?:name|ipo(?: name)?|company(?: name)?)$/,
+  gmp: /^(?:gmp|grey market premium)(?: (?:rs|inr))?$/,
+  price: /^(?:ipo |issue )?price(?: band)?(?: (?:rs|inr))?$/,
+  issueSize: /^(?:ipo |issue )?size(?: (?:rs|inr|cr|crores))*$/,
+  lotSize: /^(?:lot|lot size|market lot)(?: shares)?$/,
+  open: /^(?:ipo )?open(?:ing)?(?: date| dt)?$/,
+  close: /^(?:ipo )?clos(?:e|ing)(?: date| dt)?$/,
+  listing: /^(?:ipo )?listing(?: date| dt)?$/,
+  subscription: /^(?:sub|subscription)(?: status| times| x)?$/,
+};
+const requiredHeaders = ["name", "price", "issueSize", "lotSize", "open", "close", "listing"];
+
+function headerKey(value) {
+  const clean = value.toLowerCase().replace(/₹/g, " rs ")
+    .replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+  return Object.keys(headerAliases).find(key => headerAliases[key].test(clean));
+}
+
 function parseMarketIpos(html, today = dateFormatter.format(new Date())) {
   const $ = cheerio.load(html);
   const ipos = new Map();
   let skipped = 0;
+  let matchedTables = 0;
+  const headersSeen = [];
 
-  $("table tbody tr").each((_, row) => {
-    const cells = $(row).children("td");
-    const nameAnchor = cells.eq(0).find("a").first();
-    const name = nameAnchor.text().trim();
-    if (!name) return;
-    if (cells.length < 11) {
-      skipped++;
-      return;
+  $("table").each((_, table) => {
+    const rows = $(table).find("tr").toArray().filter(row => $(row).closest("table")[0] === table);
+    let columns;
+    let headerRow;
+    let headerWidth;
+    for (const row of rows) {
+      const cells = $(row).children("th, td").toArray();
+      if (!cells.length || cells.some(cell => Number($(cell).attr("colspan") || 1) !== 1)) continue;
+      const labels = cells.map(cell => $(cell).text().trim());
+      if ($(row).children("th").length) headersSeen.push(labels.join(" | ").slice(0, 350));
+      const mapped = {};
+      const ambiguous = new Set();
+      labels.forEach((label, index) => {
+        const key = headerKey(label);
+        if (!key) return;
+        if (Object.hasOwn(mapped, key)) ambiguous.add(key);
+        mapped[key] = index;
+      });
+      if (requiredHeaders.every(key => Object.hasOwn(mapped, key) && !ambiguous.has(key))) {
+        for (const key of ambiguous) delete mapped[key];
+        columns = mapped;
+        headerRow = row;
+        headerWidth = cells.length;
+        break;
+      }
     }
+    if (!columns) return;
+    matchedTables++;
+    for (const row of rows.slice(rows.indexOf(headerRow) + 1)) {
+      const cells = $(row).children("td");
+      if (cells.length !== headerWidth || cells.toArray().some(cell => Number($(cell).attr("colspan") || 1) !== 1)) {
+        if (cells.length) skipped++;
+        continue;
+      }
+      const cell = key => Object.hasOwn(columns, key) ? cells.eq(columns[key]) : $();
+      const text = key => cell(key).text().trim();
+      const nameAnchor = cell("name").find("a").filter((_, anchor) => Boolean($(anchor).text().trim())).first();
+      const name = nameAnchor.text().trim();
+      if (!name) { skipped++; continue; }
 
-    const text = index => cells.eq(index).text().trim();
-    const dateText = index => text(index).replace(/\s*GMP.*$/i, "").trim();
-    const openDate = dateText(7);
-    const closeDate = dateText(8);
-    const listingDate = dateText(10);
-    const openDateIso = parseDate(openDate, today);
-    const closeDateIso = parseDate(closeDate, today);
+      const dateText = key => text(key).replace(/\s*GMP.*$/i, "").trim();
+      const openDate = dateText("open");
+      const closeDate = dateText("close");
+      const listingDate = dateText("listing");
+      const openDateIso = parseDate(openDate, today);
+      const closeDateIso = parseDate(closeDate, today);
+      if ((!openDateIso && !missingValue.test(openDate)) ||
+          (!closeDateIso && !missingValue.test(closeDate)) ||
+          (openDateIso && closeDateIso && closeDateIso < openDateIso) ||
+          (!missingValue.test(listingDate) && !parseDate(listingDate, today))) {
+        skipped++;
+        continue;
+      }
 
-    if ((!openDateIso && !missingValue.test(openDate)) ||
-        (!closeDateIso && !missingValue.test(closeDate)) ||
-        (openDateIso && closeDateIso && closeDateIso < openDateIso) ||
-        (!missingValue.test(listingDate) && !parseDate(listingDate, today))) {
-      skipped++;
-      return;
+      const idBase = name.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase();
+      if (!/[a-z0-9]/.test(idBase)) { skipped++; continue; }
+      const isSme = text("name").toLowerCase().includes("sme");
+      const id = idBase + (isSme ? "-sme" : "");
+      if (ipos.has(id)) { skipped++; continue; }
+
+      const rawPrice = text("price");
+      const priceBand = missingValue.test(rawPrice) || parseNumber(rawPrice) === 0 ? "N/A" : rawPrice;
+      const lotSize = text("lotSize");
+      const gmp = parseNumber(cell("gmp").find("b").first().text().trim() || text("gmp"));
+      const issueSize = parseNumber(text("issueSize"));
+      const subscription = parseNumber(text("subscription"));
+      const sourceLink = getIssuerLink(nameAnchor.attr("href"));
+      const minInvestment = getMinimumInvestment(priceBand, lotSize);
+      const status = closeDateIso && closeDateIso < today ? "closed"
+        : openDateIso && closeDateIso && openDateIso <= today ? "active" : "upcoming";
+
+      ipos.set(id, {
+        id, name: isSme ? name + " (SME)" : name, status,
+        openDate, closeDate, openDateIso, closeDateIso, listingDate,
+        // Explicitly replace stale GMP when the source no longer publishes it.
+        gmp: gmp === null ? "N/A" : "₹" + gmp,
+        subscription: subscription !== null && subscription >= 0 ? subscription : null,
+        ...(sourceLink && { sourceLink }),
+        priceBand,
+        lotSize: lotSize || null,
+        // Do not retain a stale minimum if the issue price or lot becomes unavailable.
+        minInvestment: minInvestment ?? null,
+        ...(issueSize !== null && { issueSize }),
+      });
     }
-
-    const idBase = name.replace(/[^a-zA-Z0-9]/g, "-").toLowerCase();
-    if (!/[a-z0-9]/.test(idBase)) {
-      skipped++;
-      return;
-    }
-
-    const isSme = text(0).toLowerCase().includes("sme");
-    const id = idBase + (isSme ? "-sme" : "");
-    if (ipos.has(id)) {
-      skipped++;
-      return;
-    }
-    const priceBand = text(4);
-    const lotSize = text(6);
-    const gmp = parseNumber(cells.eq(1).find("b").first().text().trim() || text(1));
-    const issueSize = parseNumber(text(5));
-    const sourceLink = getIssuerLink(nameAnchor.attr("href"));
-    const minInvestment = getMinimumInvestment(priceBand, lotSize);
-    const status = closeDateIso && closeDateIso < today ? "closed"
-      : openDateIso && closeDateIso && openDateIso <= today ? "active" : "upcoming";
-
-    // Omit missing optional fields so Firestore merge writes preserve previous values.
-    ipos.set(id, {
-      id,
-      name: isSme ? name + " (SME)" : name,
-      status,
-      openDate,
-      closeDate,
-      openDateIso,
-      closeDateIso,
-      listingDate,
-      gmp: gmp === null ? "N/A" : "₹" + gmp,
-      ...(sourceLink && { sourceLink }),
-      priceBand: priceBand || "N/A",
-      lotSize: lotSize || null,
-      ...(minInvestment !== undefined && { minInvestment }),
-      ...(issueSize !== null && { issueSize }),
-    });
   });
 
-  if (ipos.size === 0) throw new Error("InvestorGain returned no valid IPO rows. Check upstream availability and table layout.");
+  if (ipos.size === 0) {
+    throw new Error("InvestorGain returned no valid IPO rows. Matched tables: " + matchedTables +
+      "; rejected rows: " + skipped + "; headers: " + (headersSeen.slice(0, 5).join(" / ") || "(none)"));
+  }
   return { ipos: [...ipos.values()], skipped };
 }
 
@@ -210,7 +256,7 @@ function parseFinancialDetails(html) {
   return fields;
 }
 
-async function scrapeInvestorGain() {
+async function scrapeInvestorGain({ enrich = true } = {}) {
   const puppeteer = require("puppeteer");
   console.log("Fetching InvestorGain GMP data...");
   const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] });
@@ -218,17 +264,26 @@ async function scrapeInvestorGain() {
   try {
     const page = await browser.newPage();
     await page.setUserAgent("Mozilla/5.0");
+    await page.setUserAgent("Mozilla/5.0");
     const response = await page.goto(sourceUrl, { waitUntil: "domcontentloaded", timeout: 45000 });
     if (!response?.ok()) throw new Error("InvestorGain market page returned HTTP " + (response?.status() ?? "unknown"));
-    await page.waitForFunction(() => [...document.querySelectorAll("table tbody tr")].some(
-      row => row.querySelectorAll("td").length >= 11 && row.querySelector("td a")
-    ), { timeout: 15000 });
-    result = parseMarketIpos(await page.content());
+    // Wait for a valid mapped table, not a fixed number of cells.
+    const deadline = Date.now() + 15000;
+    while (true) {
+      try {
+        result = parseMarketIpos(await page.content());
+        break;
+      } catch (error) {
+        if (Date.now() >= deadline) throw error;
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
   } finally {
     await browser.close();
   }
 
   console.log("Parsed " + result.ipos.length + " IPOs from InvestorGain. Skipped " + result.skipped + " incomplete or duplicate rows.");
+  if (!enrich) return result.ipos;
   let closedCount = 0;
   for (const ipo of result.ipos) {
     if (ipo.status === "closed" && ++closedCount > 10) continue;
@@ -253,17 +308,18 @@ async function scrapeInvestorGain() {
 }
 
 async function updateFirestore(db, ipos) {
+  const fetchedAt = new Date().toISOString();
   // Firestore batches support up to 500 writes, including the metadata write.
   const batchSize = 499;
   for (let start = 0; start < ipos.length; start += batchSize) {
     const batch = db.batch();
     const collection = db.collection("market_ipos");
     for (const ipo of ipos.slice(start, start + batchSize)) {
-      batch.set(collection.doc(ipo.id), { ...ipo, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      batch.set(collection.doc(ipo.id), { ...ipo, sourceFetchedAt: fetchedAt, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
     }
     if (start + batchSize >= ipos.length) {
       batch.set(db.collection("market_ipos_meta").doc("metadata"), {
-        lastFetchedAt: new Date().toISOString(),
+        lastFetchedAt: fetchedAt,
         status: "success",
       });
     }
@@ -282,4 +338,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { parseMarketIpos, parseFinancialDetails };
+module.exports = { parseMarketIpos, parseFinancialDetails, scrapeInvestorGain };

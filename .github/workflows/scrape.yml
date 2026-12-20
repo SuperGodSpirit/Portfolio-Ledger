@@ -4,47 +4,92 @@ on:
   schedule:
     # Runs at 04:00 and 16:00 UTC every day
     - cron: '0 4,16 * * *'
-  workflow_dispatch: # Allows manual trigger from the Actions tab
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Validate the live source without writing Firestore or calling Gemini
+        type: boolean
+        default: true
+  push:
+    paths:
+      - '.github/workflows/scrape.yml'
+      - 'scripts/scrape-ipos.js'
+      - 'scripts/scrape-ipos.test.js'
+      - 'scripts/sync-ipo-catalog.js'
+      - 'scripts/sync-ipo-catalog.test.js'
+      - 'scripts/generate-outlooks.ts'
+      - 'scripts/outlook-generator.test.ts'
+      - 'scripts/score-outlooks.js'
+      - 'lib/outlookGenerator.ts'
+      - 'src/utils/marketGmp.ts'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipo-refresh-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   scrape:
     runs-on: ubuntu-latest
-    
+    timeout-minutes: 45
     steps:
     - name: Checkout repository
-      uses: actions/checkout@v4
-      
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/checkout@v7
       with:
-        node-version: '22'
+        persist-credentials: false
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '24'
         cache: 'npm'
-        cache-dependency-path: 'package-lock.json'
-        
+        cache-dependency-path: |
+          package-lock.json
+          scripts/package-lock.json
+
     - name: Install root dependencies
       run: npm ci
-      
+
     - name: Install script dependencies
       working-directory: ./scripts
       run: npm ci
-      
-    - name: Test scraper parsing
-      run: node --test scripts/scrape-ipos.test.js scripts/sync-ipo-catalog.test.js
 
-    - name: Run Scraper & AI Analysis
+    - name: Test scraper and outlook generation
+      id: tests
+      run: |
+        node --test scripts/scrape-ipos.test.js scripts/sync-ipo-catalog.test.js
+        npx tsx --test scripts/outlook-generator.test.ts
+        npx tsc --strict --skipLibCheck --module ESNext --moduleResolution Bundler --target ES2022 --esModuleInterop --noEmit lib/outlookGenerator.ts lib/deepDiveGenerator.ts scripts/generate-outlooks.ts netlify/functions/refreshIpoOutlook.ts
+
+    - name: Validate live IPO source (read-only)
+      if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
+      working-directory: ./scripts
+      run: node scrape-ipos.js --dry-run
+
+    - name: Refresh market IPOs
+      if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+      id: scrape_market
+      working-directory: ./scripts
+      env:
+        FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        NODE_OPTIONS: "--max-http-header-size=16384"
+      run: node scrape-ipos.js
+
+    - name: Generate AI Outlooks
+      if: steps.scrape_market.outcome == 'success'
       working-directory: ./scripts
       env:
         FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         GEMINI_API_KEY_BACKUP: ${{ secrets.GEMINI_API_KEY_BACKUP }}
-        NODE_OPTIONS: "--max-http-header-size=16384"
-      run: |
-        node scrape-ipos.js
-        npx tsx generate-outlooks.ts
+      run: npx tsx generate-outlooks.ts
 
     - name: Refresh application IPO catalog
-      if: ${{ !cancelled() }}
+      if: ${{ !cancelled() && steps.tests.outcome == 'success' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)) }}
       working-directory: ./scripts
       env:
         FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        IPO_ARCHIVE_URL: ${{ vars.IPO_ARCHIVE_URL }}
       run: node sync-ipo-catalog.js

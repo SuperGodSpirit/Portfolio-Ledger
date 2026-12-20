@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { buildCatalog, main } = require("./sync-ipo-catalog");
+const { buildCatalog, overlayCachedCatalog, main } = require("./sync-ipo-catalog");
 
 const row = {
   name: "Test Industries Limited", slug: "test-industries", open_date: "2025-12-30",
@@ -46,9 +46,15 @@ test("keeps the saved catalog when the archive refuses the request", async (t) =
   const warning = t.mock.method(console, "warn", () => {});
   const getDatabase = () => ({
     doc(path) {
-      assert.equal(path, "market_ipos_meta/ipo-catalog-2026");
-      return { get: async () => ({ get: () => [row] }) };
+      return { path, get: async () => ({ get: () => undefined }) };
     },
+    runTransaction: async work => work({
+      get: async ref => {
+        assert.equal(ref.path, "market_ipos_meta/ipo-catalog-2026");
+        return { get: key => key === "rows" ? [row] : undefined };
+      },
+      set: () => assert.fail("No fresh market rows; cached catalog should not be changed"),
+    }),
   });
 
   await main({ dryRun: false, fetchArchive: async () => new Response(null, { status: 403 }), getDatabase });
@@ -58,9 +64,42 @@ test("keeps the saved catalog when the archive refuses the request", async (t) =
 });
 
 test("reports archive access failure when a saved catalog is unavailable", async () => {
-  const getDatabase = () => ({ doc: () => ({ get: async () => ({ get: () => undefined }) }) });
+  const getDatabase = () => ({
+    doc: () => ({ get: async () => ({ get: () => undefined }) }),
+    runTransaction: async work => work({ get: async () => ({ get: () => undefined }) }),
+  });
   await assert.rejects(
     main({ dryRun: false, fetchArchive: async () => new Response(null, { status: 403 }), getDatabase }),
-    /IPO archive returned HTTP 403/,
+    /archive returned HTTP 403; no saved IPO catalog/,
   );
+});
+
+test("when blocked, overlay keeps archive IDs and listing gains, removes unavailable GMP, and retains real zero", () => {
+  const previous = [
+    { id: "archive-a", name: "Example Ltd", marketIpoId: "market-a", gmp: 55, listingGainPercent: 10 },
+    { id: "archive-b", name: "Other IPO", gmp: 8, listingGainPercent: -7 },
+    { id: "archive-c", name: "Not current", gmp: 2, listingGainPercent: 2 },
+  ];
+  const result = overlayCachedCatalog(previous, [
+    { id: "market-a", name: "Example IPO", gmp: "N/A" },
+    { id: "market-b", name: "Other IPO", gmp: "₹0" },
+  ]);
+  assert.deepEqual(result, [
+    { ...previous[0], gmp: null },
+    { ...previous[1], gmp: 0, marketIpoId: "market-b" },
+    { ...previous[2], gmp: null },
+  ]);
+});
+
+test("dry run uses a configured HTTPS archive without touching Firestore", async () => {
+  await main({
+    source: "https://example.org/ipos.json",
+    dryRun: true,
+    fetchArchive: async url => {
+      assert.equal(url, "https://example.org/ipos.json");
+      return Response.json({ ipos: [row] });
+    },
+    getDatabase: () => assert.fail("dry run must not connect to Firestore"),
+  });
+  await assert.rejects(main({ source: "http://example.org/ipos.json", dryRun: true }), /HTTPS/);
 });

@@ -123,7 +123,7 @@ export default function IpoNamePicker({ value, onChange, onSelect, inputClass, l
           {priceBand(selected) && <span>{priceBand(selected)}</span>}
           {selected.lotSize && <span>{selected.lotSize} shares per lot</span>}
           {selected.gmp !== null && <span>GMP (unofficial) {money.format(selected.gmp)}{" "}
-            <a className="text-ledger-blue underline" href="https://investorgain.com/report/live-ipo-gmp/331/" target="_blank" rel="noreferrer">InvestorGain</a>
+            <a className="text-ledger-blue underline" href="https://www.investorgain.com/report/ipo-live/331/" target="_blank" rel="noreferrer">InvestorGain</a>
           </span>}
           {selected.listingGainPercent !== null && <span>Listing-day gain {selected.listingGainPercent > 0 ? "+" : ""}{selected.listingGainPercent}%</span>}
         </div>

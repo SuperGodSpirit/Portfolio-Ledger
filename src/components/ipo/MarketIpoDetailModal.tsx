@@ -9,6 +9,7 @@ import { Loader2, UserCheck, Users } from "lucide-react";
 import IpoOutlookSection from "./IpoOutlookSection";
 import ApplyPersonalIpoModal from "./ApplyPersonalIpoModal";
 import { getTrueIpoStatus } from "../../utils/ipoUtils";
+import { parseGmp } from "../../utils/marketGmp";
 import { useAuth } from "../../context/AuthContext";
 import { getPersonalIposForUser } from "../../services/personalIpoService";
 import type { PersonalIpoRecord } from "../../types/personal-ipo";
@@ -88,7 +89,7 @@ const MarketIpoDetailModal = ({ ipo, isOpen, onClose, canApply, basePath }: Mark
   };
 
   const priceVal = parsePrice(ipo.priceBand);
-  const gmpVal = parsePrice(ipo.gmp);
+  const gmpVal = parseGmp(ipo.gmp);
   const lotSize = Number(ipo.lotSize?.replace(/,/g, "").match(/^\s*\d+/)?.[0]) || undefined;
   const trackedIpo = personalIpos.find((record) => record.marketIpoId === ipo.id);
   

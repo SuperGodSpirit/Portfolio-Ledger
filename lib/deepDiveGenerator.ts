@@ -1,10 +1,11 @@
 import crypto from "node:crypto";
 import { deepDiveMessages } from "../src/utils/deepDiveErrors";
 import type { DeepDiveSourceSnapshot, IpoDeepDiveReport } from '../src/types/ipo-deep-dive';
+import { parseGmp } from '../src/utils/marketGmp';
 
 export const DEEP_DIVE_PROVIDER = "Google";
 export const DEEP_DIVE_MODEL = "gemini-3.5-flash-lite";
-export const DEEP_DIVE_PROMPT_VERSION = "2.1.0";
+export const DEEP_DIVE_PROMPT_VERSION = "2.2.0";
 
 const SYSTEM_PROMPT = `You are an elite financial analyst creating a highly structured Deep Dive Research Report for an upcoming IPO.
 
@@ -15,7 +16,8 @@ Rules:
 1. Follow the supplied JSON schema and complete every section. Write professionally and objectively. Use "Unavailable" for information that cannot be found.
 2. Do not give explicit buy or sell advice.
 3. The confidence score reflects completeness and consistency of public information, not a prediction of performance.
-4. Use risk scores from 0 (no risk) to 100 (extreme risk).`;
+4. Use risk scores from 0 (no risk) to 100 (extreme risk).
+5. If published GMP is unavailable, do not search for, estimate, infer or substitute it. Explain the missing data and analyze valuation, financials and subscription instead.`;
 
 const reportSections = [
   "executiveSummary", "businessOverview", "industryOverview", "revenueAnalysis", "profitability",
@@ -140,11 +142,13 @@ export class DeepDiveGenerator {
     const outlook = snapshot.aiOutlook?.status === "completed" ? snapshot.aiOutlook : null;
     const { marketIpo, scrapedFinancials } = snapshot;
     const ronw = scrapedFinancials?.ronw ?? marketIpo.ronw;
+    const gmp = parseGmp(marketIpo.gmp);
     
     const promptText = `
 IPO Name: ${snapshot.marketIpo.name}
 Price Band: ${snapshot.marketIpo.priceBand}
-GMP: ${snapshot.marketIpo.gmp || snapshot.scrapedFinancials?.gmp || 'Unknown'}
+GMP: ${gmp === null ? 'Unavailable — no GMP-based analysis' : '₹' + gmp}
+Total subscription: ${marketIpo.subscription == null ? 'Unavailable' : marketIpo.subscription + 'x'}
 Lot Size: ${snapshot.marketIpo.lotSize || 'Unknown'}
 Application window: ${marketIpo.openDate ?? 'Unknown'} to ${marketIpo.closeDate ?? 'Unknown'}
 Listing date: ${marketIpo.listingDate ?? 'Unknown'}
@@ -207,6 +211,7 @@ Stored AI rationale: ${outlook.rationale ?? 'Unavailable'}` : 'No completed outl
     const rawResponse = parts.filter(part => !part.thought && typeof part.text === "string")
       .map(part => part.text).join("");
     const report = parseReport(rawResponse);
+    if (gmp === null) report.greyMarketDiscussion = "Published GMP is unavailable and is excluded from this report.";
 
     // Extract grounding metadata for dataSources
     const dataSources = [];

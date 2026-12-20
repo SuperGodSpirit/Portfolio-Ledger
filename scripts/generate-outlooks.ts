@@ -8,7 +8,8 @@ import {
   MODEL_VERSION, 
   PROMPT_VERSION, 
   isValid,
-  parseGmp,
+  buildInputSnapshot,
+  outlookTrigger,
   OutlookGenerator 
 } from '../lib/outlookGenerator';
 
@@ -62,6 +63,9 @@ function isOneDayBeforeIST(dateStr: string | null | undefined): boolean {
 
 async function run() {
   console.log("Checking for IPOs that need AI Outlook...");
+  const metadata = await db.collection('market_ipos_meta').doc('metadata').get();
+  const sourceFetchedAt = metadata.get('lastFetchedAt');
+  if (!sourceFetchedAt) throw new Error("No successful market refresh is recorded.");
   const iposSnapshot = await db.collection('market_ipos').get();
   
   let stats = { analyzed: 0, skipped: 0, failed: 0 };
@@ -74,7 +78,7 @@ async function run() {
   for (const doc of iposSnapshot.docs) {
     const ipo = doc.data();
     
-    if (ipo.status !== 'upcoming' && ipo.status !== 'active') {
+    if (ipo.sourceFetchedAt !== sourceFetchedAt || (ipo.status !== 'upcoming' && ipo.status !== 'active')) {
       stats.skipped++;
       continue;
     }
@@ -107,58 +111,22 @@ async function run() {
     const outlookRef = db.collection('ipoOutlooks').doc(ipo.id);
     const outlookDoc = await outlookRef.get();
     
-    let triggerReason: string | null = null;
-    let existingOutlook: any = null;
-    
-    const currentGmpVal = parseGmp(ipo.gmp);
-
-    if (!outlookDoc.exists) {
-      triggerReason = "Initial Creation";
-    } else {
-      existingOutlook = outlookDoc.data();
-      const triggerStatus = existingOutlook.triggerStatus || { initial: true, preOpen: false, closeDate: false };
-      
-      if (existingOutlook.status === 'failed') {
-        triggerReason = "Retry on Failure";
-      } else if (!triggerStatus.preOpen && isOneDayBeforeIST(ipo.openDateIso ?? ipo.openDate)) {
-        triggerReason = "T-1 Open Date";
-      } else if (!triggerStatus.closeDate && isSameDayIST(ipo.closeDateIso ?? ipo.closeDate)) {
-        triggerReason = "Close Date";
-      } else {
-        const oldGmp = existingOutlook.inputSnapshot?.gmp || 0;
-        const changeRatio = Math.abs(currentGmpVal - oldGmp) / Math.max(Math.abs(oldGmp), 1);
-        const absChange = Math.abs(currentGmpVal - oldGmp);
-        
-        if (changeRatio >= 0.15 && absChange >= 10) {
-          console.log(`Significant GMP shift for ${ipo.name}. Old: ₹${oldGmp}, New: ₹${currentGmpVal}`);
-          triggerReason = `GMP Shift (>15% & >₹10)`;
-        }
-      }
-    }
+    const existingOutlook = outlookDoc.exists ? outlookDoc.data() : null;
+    const inputSnapshot = buildInputSnapshot(ipo);
+    const currentGmpVal = inputSnapshot.gmp;
+    const triggerReason = outlookTrigger(existingOutlook, inputSnapshot,
+      isOneDayBeforeIST(ipo.openDateIso ?? ipo.openDate),
+      isSameDayIST(ipo.closeDateIso ?? ipo.closeDate));
 
     if (triggerReason) {
-      console.log(`Generating AI Outlook for ${ipo.name}. Reason: ${triggerReason}`);
-      const inputSnapshot = {
-        gmp: currentGmpVal,
-        peRatio: ipo.peRatio ?? null,
-        ronw: ipo.ronw ?? null,
-        revenueGrowth: ipo.revenueGrowth ?? null,
-        profitGrowth: ipo.profitGrowth ?? null,
-        debtToEquity: ipo.debtToEquity ?? null,
-        issueSize: ipo.issueSize ?? null,
-      };
-
+      console.log("Generating AI Outlook for " + ipo.name + ". Reason: " + triggerReason);
       let outlookData;
       const startTime = Date.now();
       try {
-        outlookData = await generator.generateOutlookPayload(ipo);
-        outlookData.confidenceScore = Math.max(0, Math.min(100, outlookData.confidenceScore));
-        
+        outlookData = await generator.generateOutlookPayload(ipo);        
         if (!isValid(outlookData, inputSnapshot)) {
            console.log(`Initial validation failed for ${ipo.name}, retrying once...`);
-           outlookData = await generator.generateOutlookPayload(ipo);
-           outlookData.confidenceScore = Math.max(0, Math.min(100, outlookData.confidenceScore));
-           if (!isValid(outlookData, inputSnapshot)) {
+           outlookData = await generator.generateOutlookPayload(ipo);           if (!isValid(outlookData, inputSnapshot)) {
                throw new Error("Validation failed after retry.");
            }
         }
@@ -226,6 +194,7 @@ async function run() {
         stats.analyzed++;
         console.log(`Successfully generated and saved outlook for ${ipo.name}`);
       } catch (err: any) {
+        stats.failed++;
         console.error("Critical error saving outlook:", err.message);
       }
       
@@ -242,6 +211,7 @@ async function run() {
     skipped: stats.skipped,
     failed: stats.failed
   });
+  if (stats.failed > 0) process.exitCode = 1;
 }
 
-run().catch(console.error);
+run().catch(error => { console.error(error); process.exitCode = 1; });
